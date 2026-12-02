@@ -1,0 +1,978 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nomad Raid · Panel de organización</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+  :root { --bg: #f6f2ec; --panel: #fff; --ink: #1c1917; --muted: #6b625a; --line: #e2dbd2; --accent: #e8590c; --accentbg: #fff1e6;
+    --ok: #15803d; --okbg: #e9f7ee; --bad: #c81e1e; --badbg: #fdecec; --warn: #b45309; --warnbg: #fff4e0; --dark: #14110f; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { background: var(--dark); color: #fff; padding: 10px 20px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; position: sticky; top: 0; z-index: 1000; }
+  header h1 { font-size: 17px; margin: 0; white-space: nowrap; }
+  header select { width: auto; max-width: 320px; background: #2a2420; color: #fff; border-color: #4a4038; font-weight: 700; }
+  nav { display: flex; gap: 2px; margin-left: auto; flex-wrap: wrap; }
+  nav button { background: transparent; color: #e7ddd2; border: 0; padding: 9px 13px; border-radius: 8px; font: inherit; font-weight: 700; cursor: pointer; }
+  nav button.on { background: var(--accent); color: #fff; }
+  main { max-width: 1320px; margin: 0 auto; padding: 20px 16px 80px; }
+  section { display: none; } section.on { display: block; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+  .card h2 { font-size: 17px; margin: 0 0 4px; }
+  .card h2.big { font-size: 22px; }
+  p.sub { margin: 0 0 12px; color: var(--muted); font-size: 14px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+  label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; font-weight: 600; }
+  input, select { font: inherit; padding: 7px 9px; border: 1px solid var(--line); border-radius: 7px; background: #fff; color: var(--ink); width: 100%; }
+  input:disabled, select:disabled { background: #f4f1ec; color: #5b524b; }
+  input[type=number] { min-width: 64px; } input[type=color] { padding: 2px; height: 34px; width: 44px; }
+  input[type=checkbox] { width: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  th, td { border-bottom: 1px solid var(--line); padding: 6px; text-align: left; vertical-align: middle; }
+  th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); background: #faf7f3; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .scroll { overflow-x: auto; }
+  .btn { font: inherit; font-weight: 700; border: 1px solid var(--line); background: #fff; color: var(--ink); padding: 8px 14px; border-radius: 8px; cursor: pointer; white-space: nowrap; }
+  .btn:disabled { opacity: .45; cursor: default; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn.small { padding: 4px 9px; font-size: 13px; }
+  .btn.danger { color: var(--bad); }
+  .btn.on { background: var(--dark); border-color: var(--dark); color: #fff; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px 0 0; }
+  .bar.top { margin: 0 0 12px; }
+  .pill { display: inline-block; padding: 1px 8px; border-radius: 99px; font-size: 12px; font-weight: 700; color: #fff; white-space: nowrap; }
+  .st-borrador { background: #94a3b8; } .st-publicada { background: #2563eb; } .st-provisional { background: var(--warn); } .st-definitiva { background: var(--ok); }
+  .st-prov { background: #64748b; } .st-rev { background: var(--warn); } .st-val { background: var(--ok); } .st-nula { background: var(--bad); } .st-falta { background: #cbd5e1; color: #334155; }
+  tr.rev td { background: var(--warnbg); }
+  tr.sel td { background: #ffe8d6 !important; } tr.sel td:first-child { box-shadow: inset 4px 0 0 var(--accent); }
+  tr.click { cursor: pointer; } tr.click:hover td { background: #faf3ea; }
+  .warn { background: var(--warnbg); border: 1px solid #f3d29a; color: #7c4a03; border-radius: 8px; padding: 8px 12px; margin: 8px 0; font-size: 14px; }
+  .okmsg { background: var(--okbg); border: 1px solid #b7e2c5; color: #14532d; border-radius: 8px; padding: 8px 12px; margin: 8px 0; font-size: 14px; }
+  .info { background: #eef4ff; border: 1px solid #c7d8fb; color: #1e3a8a; border-radius: 8px; padding: 8px 12px; margin: 8px 0; font-size: 14px; }
+  .map { height: 420px; border-radius: 10px; border: 1px solid var(--line); }
+  .map.edit { height: 560px; }
+  .mapwrap { position: relative; }
+  .mapwrap .ampliar { position: absolute; top: 10px; right: 10px; z-index: 1000; box-shadow: 0 1px 5px rgba(0,0,0,.3); }
+  .mapwrap.grande { position: fixed; inset: 70px 16px 16px; z-index: 1500; background: #fff; border-radius: 12px; box-shadow: 0 10px 40px rgba(0,0,0,.35); padding: 8px; }
+  .mapwrap.grande .map { height: 100% !important; }
+  .mapwrap.grande .ampliar { top: 18px; right: 18px; }
+  .velo { position: fixed; inset: 0; background: rgba(20,17,15,.45); z-index: 1400; display: none; }
+  .velo.on { display: block; }
+  .split { display: grid; grid-template-columns: minmax(0, 1fr) 430px; gap: 16px; align-items: start; }
+  @media (max-width: 1050px) { .split { grid-template-columns: 1fr; } }
+  .cats { display: flex; gap: 6px; flex-wrap: wrap; } .cats label { display: inline-flex; gap: 3px; align-items: center; margin: 0; font-weight: 500; color: var(--ink); }
+  .muted { color: var(--muted); } .bad { color: var(--bad); } .ok { color: var(--ok); }
+  h3.cat { margin: 18px 0 6px; font-size: 15px; }
+  .kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 14px; margin: 8px 0; }
+  .kv b { font-weight: 600; color: var(--muted); }
+  ul.plain { margin: 6px 0; padding-left: 18px; }
+  .drop { border: 2px dashed var(--line); border-radius: 10px; padding: 18px; text-align: center; color: var(--muted); }
+  .drop.over { border-color: var(--accent); background: #fff7f0; }
+  .crumbs { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+  .crumbs a { color: var(--accent); font-weight: 700; cursor: pointer; text-decoration: none; }
+  .subtabs { display: flex; gap: 4px; border-bottom: 2px solid var(--line); margin: 0 0 16px; }
+  .subtabs button { font: inherit; font-weight: 700; background: none; border: 0; padding: 10px 16px; cursor: pointer; color: var(--muted); border-bottom: 3px solid transparent; margin-bottom: -2px; }
+  .subtabs button.on { color: var(--ink); border-bottom-color: var(--accent); }
+  .tool { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; }
+  .tool .btn { border-left: 5px solid var(--c, var(--line)); }
+  .hint { font-size: 13px; color: var(--muted); margin-left: 6px; }
+  .wpm { position: relative; transform: translate(-50%, calc(-100% - 9px)); background: #fff; border: 2px solid var(--c); color: var(--ink); border-radius: 8px;
+    padding: 1px 6px; font-size: 12px; font-weight: 800; white-space: nowrap; box-shadow: 0 1px 4px rgba(0,0,0,.35); cursor: pointer; }
+  .wpm::after { content: ''; position: absolute; left: 50%; bottom: -10px; margin-left: -6px; border: 6px solid transparent; border-top-color: var(--c); }
+  .wpm.sel { background: var(--c); color: #fff; }
+  .leaflet-container.adding { cursor: crosshair; }
+  #toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--dark); color: #fff; padding: 10px 18px; border-radius: 10px; font-weight: 600; z-index: 2000; display: none; max-width: 90vw; box-shadow: 0 6px 20px rgba(0,0,0,.25); }
+  .stats { display: flex; gap: 24px; flex-wrap: wrap; margin-top: 8px; }
+  .stats div b { display: block; font-size: 24px; } .stats div small { color: var(--muted); }
+  .empty { text-align: center; padding: 30px 10px; color: var(--muted); }
+  td input { min-width: 70px; }
+  #tWP select { min-width: 104px; } #tWP .cats { max-width: 190px; } #tWP td:first-child input { min-width: 110px; }
+  #tTipos input[data-f="nombre"], #tPen td:first-child input { min-width: 240px; }
+  .pos { font-size: 11px; color: var(--muted); display: block; }
+  .tabwp td, .tabwp th { padding: 5px 4px; }
+  .tabwp .btn.small { padding: 3px 7px; font-size: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Nomad Raid · Panel</h1>
+  <select id="selComp" aria-label="Competición"></select>
+  <nav>
+    <button data-tab="resumen">Resumen</button>
+    <button data-tab="equipos">Equipos</button>
+    <button data-tab="etapas">Etapas</button>
+    <button data-tab="general">General</button>
+    <button data-tab="config">Configuración</button>
+  </nav>
+</header>
+<main>
+  <section id="resumen"></section>
+  <section id="equipos"></section>
+  <section id="etapas"></section>
+  <section id="general"></section>
+  <section id="config"></section>
+</main>
+<div id="toast"></div>
+<input type="file" id="fichero" hidden>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="core.js"></script>
+<script>
+'use strict';
+/* =================== Utilidades =================== */
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const slug = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('nrcp2_' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('nrcp2_' + k, JSON.stringify(v)); return true; } catch (e) { aviso('No queda espacio en este navegador: exporta la competición como copia.'); return false; } },
+  del(k) { try { localStorage.removeItem('nrcp2_' + k); } catch (e) {} },
+};
+let tAviso = null;
+function aviso(t) { const el = $('toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(tAviso); tAviso = setTimeout(() => { el.style.display = 'none'; }, 4000); }
+const confs = {};
+function confirmar(clave, texto) { if (Date.now() - (confs[clave] || 0) < 5000) { confs[clave] = 0; return true; } confs[clave] = Date.now(); aviso(texto + ' Pulsa otra vez para confirmar.'); return false; }
+function bajar(nombre, texto, tipo) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([texto], { type: tipo })); a.download = nombre; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); }
+function elegirArchivos(accept, multiple) {
+  return new Promise((res) => { const f = $('fichero'); f.accept = accept; f.multiple = !!multiple; f.value = ''; f.onchange = () => res([...f.files]); f.click(); });
+}
+function csv(filas) { return '﻿' + filas.map((f) => f.map((v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"').join(';')).join('\r\n'); }
+const off = (et) => et.offsetMin || 0;
+
+/* =================== Tracks (IndexedDB) =================== */
+const db = {
+  _p: null,
+  open() { if (!this._p) this._p = new Promise((res, rej) => { const r = indexedDB.open('nrc-panel2', 1); r.onupgradeneeded = () => r.result.createObjectStore('tracks', { keyPath: 'k' }).createIndex('comp', 'comp'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); return this._p; },
+  async put(o) { const d = await this.open(); return new Promise((res) => { const tx = d.transaction('tracks', 'readwrite'); tx.objectStore('tracks').put(o); tx.oncomplete = res; }); },
+  async deComp(c) { const d = await this.open(); return new Promise((res) => { const q = d.transaction('tracks').objectStore('tracks').index('comp').getAll(c); q.onsuccess = () => res(q.result); }); },
+  async del(k) { const d = await this.open(); return new Promise((res) => { const tx = d.transaction('tracks', 'readwrite'); tx.objectStore('tracks').delete(k); tx.oncomplete = res; }); },
+};
+
+/* =================== Competiciones =================== */
+let lista = store.get('lista', []);   // [{id, nombre}]
+let comp = null;
+let tracks = {};                      // k -> {k, comp, etapaId, dorsal, gpx, huellaOk, archivo, cargado, leido}
+const ui = { tab: 'resumen', etapa: null, sub: 'recorrido', sel: null, addTipo: null, wpSel: null, incluirProv: true };
+
+function nuevaComp(nombre, cfgBase) {
+  const id = (slug(nombre).slice(0, 16) || 'competicion') + '-' + Math.random().toString(36).slice(2, 6);
+  const cfg = NRC.clonar(cfgBase || NRC.CONFIG_POR_DEFECTO);
+  cfg.edicion = nombre;
+  return { formato: 'nrc-competicion', version: 1, id, nombre, config: cfg, equipos: [], etapas: [], manual: {}, validados: {}, ajustes: {} };
+}
+function guardar() {
+  if (!comp) return;
+  store.set('comp_' + comp.id, comp);
+  const i = lista.findIndex((c) => c.id === comp.id);
+  if (i < 0) lista.push({ id: comp.id, nombre: comp.nombre }); else lista[i].nombre = comp.nombre;
+  store.set('lista', lista); store.set('actual', comp.id);
+  pintarSelector();
+}
+async function abrirComp(id) {
+  const c = store.get('comp_' + id, null);
+  if (!c) return;
+  comp = c; comp.config.dorsales = comp.config.dorsales || NRC.clonar(NRC.CONFIG_POR_DEFECTO.dorsales); comp.ajustes = comp.ajustes || {};
+  store.set('actual', id);
+  Object.assign(ui, { etapa: null, sel: null, addTipo: null, wpSel: null });
+  await cargarTracks();
+  pintarSelector(); render();
+}
+function pintarSelector() {
+  $('selComp').innerHTML = lista.map((c) => '<option value="' + esc(c.id) + '"' + (comp && c.id === comp.id ? ' selected' : '') + '>' + esc(c.nombre) + '</option>').join('') +
+    '<option value="__nueva">＋ Nueva competición…</option>';
+}
+$('selComp').onchange = async () => {
+  const v = $('selComp').value;
+  if (v === '__nueva') {
+    const nombre = prompt('Nombre de la nueva competición', 'VII Nomad Raid Challenge 2028');
+    if (!nombre) return pintarSelector();
+    comp = nuevaComp(nombre, comp ? comp.config : null); tracks = {}; guardar();
+    Object.assign(ui, { tab: 'resumen', etapa: null, sel: null }); render();
+    aviso('Competición creada con la configuración de la anterior');
+  } else abrirComp(v);
+};
+
+// Migración desde la versión anterior del panel (una sola etapa)
+function migrar() {
+  try {
+    const cfgV = JSON.parse(localStorage.getItem('nrcp_config') || 'null');
+    const etV = JSON.parse(localStorage.getItem('nrcp_etapa') || 'null');
+    if (!cfgV && !etV) return null;
+    const c = nuevaComp((cfgV && cfgV.edicion) || 'VI Nomad Raid Challenge 2027', cfgV);
+    if (etV && etV.puntos && etV.puntos.length) c.etapas.push(Object.assign(etV, { estado: 'borrador', config: null }));
+    return c;
+  } catch (e) { return null; }
+}
+
+/* =================== Tracks =================== */
+async function cargarTracks() {
+  tracks = {};
+  for (const o of await db.deComp(comp.id)) { o.leido = NRC.leerTrackGPX(o.gpx); tracks[o.k] = o; }
+}
+const tracksDe = (et) => Object.values(tracks).filter((t) => t.etapaId === et.id);
+async function anadirTrack(etDestino, texto, archivo) {
+  const leido = NRC.leerTrackGPX(texto);
+  if (!leido.puntos.length) return { error: archivo + ': no tiene puntos de track' };
+  let et = etDestino;
+  if (leido.meta.etapaId && leido.meta.etapaId !== etDestino.id) {
+    et = comp.etapas.find((e) => e.id === leido.meta.etapaId);
+    if (!et) return { error: archivo + ': es de otra etapa (' + leido.meta.etapaId + ')' };
+    if (et.estado === 'borrador') return { error: archivo + ': su etapa está en borrador' };
+  }
+  const dorsal = leido.meta.dorsal || (archivo.match(/_(\w+)\.gpx$/i) || [])[1] || archivo;
+  const huellaOk = leido.huella ? (await NRC.huellaTrack(leido.puntos)) === leido.huella : null;
+  // El resumen de la app va firmado junto con el track: si se toca, deja de coincidir
+  const resumenOk = leido.meta.resumenTexto ? (await NRC.firmaResumen(leido.huella, leido.meta.resumenTexto)) === leido.meta.firma : null;
+  const o = { k: comp.id + '|' + et.id + '|' + dorsal, comp: comp.id, etapaId: et.id, dorsal, gpx: texto, huellaOk, resumenOk, archivo, cargado: Date.now() };
+  await db.put(o); o.leido = leido; tracks[o.k] = o;
+  return { ok: true, otra: et !== etDestino ? et : null };
+}
+
+/* =================== Cálculo de resultados =================== */
+const cfgEtapa = (et) => et.config || comp.config;
+const inscrito = (d) => comp.equipos.find((e) => String(e.dorsal) === String(d));
+const ajustesDe = (et, d) => ((comp.ajustes || {})[et.id] || {})[d] || null;
+function resultadosEtapa(et) {
+  const cfg = cfgEtapa(et);
+  const man = comp.manual[et.id] || {};
+  const res = tracksDe(et).map((t) => {
+    const ins = inscrito(t.dorsal);
+    const meta = Object.assign({}, t.leido.meta, { dorsal: t.dorsal });
+    const extra = [];
+    if (ins) {
+      if (meta.categoria && meta.categoria !== ins.categoria) extra.push('Categoría del móvil (' + meta.categoria + ') distinta de la inscripción (' + ins.categoria + ')');
+      meta.categoria = ins.categoria; meta.equipo = ins.equipo || meta.equipo;
+    } else if (comp.equipos.length) extra.push('Dorsal no inscrito');
+    const aj = ajustesDe(et, t.dorsal);
+    const r = NRC.calcularResultado(et, cfg, { meta, puntos: t.leido.puntos }, man[t.dorsal], aj);
+    if (t.leido.resumen) {
+      if (t.resumenOk === false) extra.push('El resumen de la app no coincide con su firma: se ha modificado');
+      else NRC.compararConApp(r, t.leido.resumen, et, cfg, aj, off(et));
+    }
+    if (t.huellaOk === false) extra.push('El track se ha modificado después de grabarlo');
+    if (t.huellaOk === null) extra.push('Track sin huella de la app oficial');
+    if (t.leido.meta.simulado) extra.push('Grabado en modo simulación');
+    r.anomalias = extra.concat(r.anomalias);
+    r.track = t;
+    return r;
+  });
+  NRC.anomaliasDeGrupo(res, et, cfg);
+  const val = comp.validados[et.id] || {};
+  for (const r of res) r.estado = r.exclusion ? 'excluido' : val[r.dorsal] ? 'validado' : r.anomalias.length ? 'revision' : 'provisional';
+  return res;
+}
+function estadoEtapa(et) {
+  if (et.estado === 'definitiva') return ['Definitiva', 'st-definitiva'];
+  if (et.estado === 'publicada') return tracksDe(et).length ? ['Provisional', 'st-provisional'] : ['Publicada', 'st-publicada'];
+  return ['Borrador', 'st-borrador'];
+}
+const ESTADO = { provisional: ['Provisional', 'st-prov'], revision: ['En revisión', 'st-rev'], validado: ['Validado', 'st-val'], excluido: ['Excluido', 'st-nula'] };
+const ordenCat = (l) => l.slice().sort((a, b) => b.total - a.total || b.puntosWP - a.puntosWP);
+const pill = ([t, c]) => '<span class="pill ' + c + '">' + t + '</span>';
+
+/* =================== Navegación =================== */
+document.querySelectorAll('nav button').forEach((b) => b.onclick = () => { if (ui.tab === 'etapas' && b.dataset.tab === 'etapas') ui.etapa = null; ui.tab = b.dataset.tab; render(); });
+function irEtapa(id, sub) { ui.tab = 'etapas'; ui.etapa = id; ui.sub = sub || ui.sub || 'recorrido'; ui.sel = null; ui.addTipo = null; render(); }
+function render() {
+  document.querySelectorAll('nav button').forEach((x) => x.classList.toggle('on', x.dataset.tab === ui.tab));
+  document.querySelectorAll('main section').forEach((s) => s.classList.toggle('on', s.id === ui.tab));
+  ({ resumen: vResumen, equipos: vEquipos, etapas: vEtapas, general: vGeneral, config: vConfig })[ui.tab]();
+  window.scrollTo({ top: 0 });
+}
+
+/* =================== RESUMEN =================== */
+function vResumen() {
+  const s = $('resumen');
+  const porCat = comp.config.categorias.map((c) => comp.equipos.filter((e) => e.categoria === c).length + ' ' + c).join(' · ');
+  const filas = comp.etapas.map((et, i) => {
+    const res = et.estado === 'borrador' ? [] : resultadosEtapa(et);
+    const ins = comp.equipos.length;
+    const rev = res.filter((r) => r.estado === 'revision').length;
+    const val = res.filter((r) => r.estado === 'validado').length;
+    const wps = et.puntos.filter((w) => NRC.esPuntuable(cfgEtapa(et), w)).length;
+    return '<tr class="click" data-etapa="' + esc(et.id) + '"><td class="num">' + (i + 1) + '</td><td><b>' + esc(et.nombre) + '</b></td><td>' + esc(et.fecha || '') + '</td><td>' + pill(estadoEtapa(et)) + '</td>' +
+      '<td class="num">' + wps + '</td><td class="num">' + (et.estado === 'borrador' ? '—' : res.length + (ins ? ' / ' + ins : '')) + '</td>' +
+      '<td class="num">' + (rev ? '<b class="bad">' + rev + '</b>' : (et.estado === 'borrador' ? '—' : '0')) + '</td><td class="num">' + (et.estado === 'borrador' ? '—' : val) + '</td></tr>';
+  }).join('');
+  s.innerHTML =
+    '<div class="card"><h2 class="big">' + esc(comp.nombre) + '</h2>' +
+    '<div class="stats"><div><b>' + comp.equipos.length + '</b><small>equipos inscritos' + (comp.equipos.length ? ' (' + esc(porCat) + ')' : '') + '</small></div>' +
+    '<div><b>' + comp.etapas.length + '</b><small>etapas</small></div>' +
+    '<div><b>' + comp.etapas.filter((e) => e.estado === 'definitiva').length + '</b><small>etapas definitivas</small></div></div></div>' +
+    '<div class="card"><h2>Etapas</h2><p class="sub">Haz clic en una etapa para abrirla.</p>' +
+    (comp.etapas.length ? '<div class="scroll"><table><thead><tr><th class="num">N.º</th><th>Etapa</th><th>Fecha</th><th>Estado</th><th class="num">WP</th><th class="num">Tracks</th><th class="num">En revisión</th><th class="num">Validados</th></tr></thead><tbody>' + filas + '</tbody></table></div>'
+      : '<div class="empty">Todavía no hay etapas. <button class="btn small primary" data-acc="nueva-etapa">Crear la primera</button></div>') + '</div>' +
+    '<div class="card"><h2>Competición</h2><p class="sub">Los datos se guardan en este navegador. Exporta la competición como copia de seguridad o para llevarla a otro ordenador; el archivo incluye los tracks.</p>' +
+    '<div class="grid" style="max-width:520px"><div><label>Nombre de la competición</label><input id="compNombre" value="' + esc(comp.nombre) + '"></div></div>' +
+    '<div class="bar"><button class="btn primary" data-acc="exp-comp">Exportar competición</button><button class="btn" data-acc="imp-comp">Importar competición</button>' +
+    '<button class="btn" data-acc="demo">Cargar competición de prueba</button><button class="btn danger" data-acc="borrar-comp">Eliminar esta competición</button></div></div>';
+  s.querySelectorAll('tr[data-etapa]').forEach((tr) => tr.onclick = () => irEtapa(tr.dataset.etapa, 'recorrido'));
+  $('compNombre').onchange = () => { comp.nombre = $('compNombre').value.trim() || comp.nombre; guardar(); };
+}
+$('resumen').addEventListener('click', async (e) => {
+  const a = e.target.dataset.acc; if (!a) return;
+  if (a === 'nueva-etapa') { crearEtapa(); }
+  if (a === 'exp-comp') {
+    const copia = Object.assign({}, comp, { exportada: new Date().toISOString(), tracks: Object.values(tracks).map(({ leido, ...t }) => t) });
+    bajar('competicion-' + slug(comp.nombre) + '.json', JSON.stringify(copia), 'application/json');
+  }
+  if (a === 'imp-comp') {
+    const [f] = await elegirArchivos('.json'); if (!f) return;
+    try {
+      const c = JSON.parse(await f.text());
+      if (c.formato !== 'nrc-competicion') throw 0;
+      const ts = c.tracks || []; delete c.tracks;
+      if (lista.some((x) => x.id === c.id) && !confirmar('imp-' + c.id, 'Ya existe esta competición en el panel y se sustituirá.')) return;
+      for (const t of ts) await db.put(Object.assign(t, { comp: c.id, k: c.id + '|' + t.etapaId + '|' + t.dorsal }));
+      store.set('comp_' + c.id, c); comp = c; guardar(); await abrirComp(c.id);
+      aviso('Competición importada: ' + c.nombre + ' (' + ts.length + ' tracks)');
+    } catch (er) { aviso('El archivo no es una competición exportada desde este panel'); }
+  }
+  if (a === 'demo') cargarDemo();
+  if (a === 'borrar-comp') {
+    if (!confirmar('borrar-comp', 'Se eliminará «' + comp.nombre + '» con sus etapas y tracks de este navegador.')) return;
+    for (const t of Object.values(tracks)) await db.del(t.k);
+    store.del('comp_' + comp.id); lista = lista.filter((c) => c.id !== comp.id); store.set('lista', lista);
+    if (!lista.length) { comp = nuevaComp('VI Nomad Raid Challenge 2027'); guardar(); tracks = {}; render(); }
+    else await abrirComp(lista[0].id);
+    aviso('Competición eliminada');
+  }
+});
+
+/* =================== EQUIPOS =================== */
+function siguienteDorsal(cat) {
+  const ini = Number((comp.config.dorsales || {})[cat]) || 1;
+  const usados = new Set(comp.equipos.map((e) => Number(e.dorsal)));
+  let d = ini; while (usados.has(d)) d++;
+  return String(d);
+}
+function vEquipos() {
+  const s = $('equipos');
+  const cats = comp.config.categorias;
+  const rango = (c) => { const i = Number((comp.config.dorsales || {})[c]); return isFinite(i) && i ? [i, i + 99] : null; };
+  const dups = comp.equipos.map((e) => String(e.dorsal)).filter((d, i, a) => d && a.indexOf(d) !== i);
+  const fuera = comp.equipos.filter((e) => { const r = rango(e.categoria); return r && (Number(e.dorsal) < r[0] || Number(e.dorsal) > r[1]); });
+  const avisos = [];
+  if (dups.length) avisos.push('Dorsales repetidos: ' + [...new Set(dups)].join(', '));
+  if (fuera.length) avisos.push('Dorsales fuera del rango de su categoría: ' + fuera.map((e) => e.dorsal + ' (' + e.categoria + ')').join(', '));
+  const sinCat = comp.equipos.filter((e) => !cats.includes(e.categoria));
+  if (sinCat.length) avisos.push('Equipos con categoría desconocida: ' + sinCat.map((e) => e.dorsal).join(', '));
+  const ord = comp.equipos.map((e, i) => [e, i]).sort((a, b) => Number(a[0].dorsal) - Number(b[0].dorsal) || String(a[0].dorsal).localeCompare(String(b[0].dorsal)));
+  s.innerHTML = '<div class="card"><h2>Equipos inscritos</h2><p class="sub">La categoría de cada equipo sale de aquí, no de lo que se marque en el móvil. Los dorsales se proponen según el rango de cada categoría (' +
+    cats.map((c) => { const r = rango(c); return esc(c) + ': ' + (r ? r[0] + '–' + r[1] : '—'); }).join(' · ') + ').</p>' +
+    '<div class="bar top">' + cats.map((c) => '<button class="btn small" data-add="' + esc(c) + '">+ Equipo ' + esc(c) + '</button>').join('') +
+    '<button class="btn small primary" data-acc="imp">Importar Excel o CSV</button><button class="btn small" data-acc="exp">Exportar CSV</button>' +
+    '<span class="muted">' + comp.equipos.length + ' equipos · ' + cats.map((c) => comp.equipos.filter((e) => e.categoria === c).length + ' ' + esc(c)).join(' · ') + '</span></div>' +
+    avisos.map((a) => '<div class="warn">' + esc(a) + '</div>').join('') +
+    (comp.equipos.length ? '<div class="scroll"><table><thead><tr><th>Dorsal</th><th>Equipo</th><th>Categoría</th><th>Piloto</th><th>Copiloto</th><th></th></tr></thead><tbody>' +
+      ord.map(([e, i]) => '<tr><td style="width:90px"><input data-e="' + i + '" data-f="dorsal" value="' + esc(e.dorsal) + '"></td><td><input data-e="' + i + '" data-f="equipo" value="' + esc(e.equipo) + '"></td>' +
+        '<td style="width:110px"><select data-e="' + i + '" data-f="categoria">' + cats.concat(cats.includes(e.categoria) ? [] : [e.categoria]).map((c) => '<option' + (c === e.categoria ? ' selected' : '') + '>' + esc(c) + '</option>').join('') + '</select></td>' +
+        '<td><input data-e="' + i + '" data-f="piloto" value="' + esc(e.piloto || '') + '"></td><td><input data-e="' + i + '" data-f="copiloto" value="' + esc(e.copiloto || '') + '"></td>' +
+        '<td style="width:50px"><button class="btn small danger" data-del="' + i + '">×</button></td></tr>').join('') + '</tbody></table></div>'
+      : '<div class="empty">Sin equipos. Añádelos uno a uno o importa la lista de inscritos (columnas: Dorsal, Equipo, Categoría, Piloto, Copiloto).</div>') + '</div>';
+}
+$('equipos').addEventListener('change', (e) => {
+  const el = e.target; if (el.dataset.e == null) return;
+  const eq = comp.equipos[+el.dataset.e];
+  eq[el.dataset.f] = el.value.trim();
+  guardar(); if (el.dataset.f !== 'equipo' && el.dataset.f !== 'piloto' && el.dataset.f !== 'copiloto') vEquipos();
+});
+$('equipos').addEventListener('click', async (e) => {
+  const el = e.target;
+  if (el.dataset.add) { comp.equipos.push({ dorsal: siguienteDorsal(el.dataset.add), equipo: '', categoria: el.dataset.add, piloto: '', copiloto: '' }); guardar(); vEquipos(); }
+  if (el.dataset.del != null) { const eq = comp.equipos[+el.dataset.del]; if (!confirmar('del-eq-' + el.dataset.del, 'Se quitará el dorsal ' + eq.dorsal + '.')) return; comp.equipos.splice(+el.dataset.del, 1); guardar(); vEquipos(); }
+  if (el.dataset.acc === 'exp') bajar('equipos-' + slug(comp.nombre) + '.csv', csv([['Dorsal', 'Equipo', 'Categoria', 'Piloto', 'Copiloto']].concat(comp.equipos.map((x) => [x.dorsal, x.equipo, x.categoria, x.piloto, x.copiloto]))), 'text/csv');
+  if (el.dataset.acc === 'imp') {
+    const [f] = await elegirArchivos('.xlsx,.xls,.csv,.txt'); if (!f) return;
+    try { const n = importarEquipos(await leerTabla(f)); guardar(); vEquipos(); aviso(n.nuevos + ' equipos añadidos, ' + n.act + ' actualizados' + (n.sinCat ? ', ' + n.sinCat + ' sin categoría válida' : '')); }
+    catch (er) { aviso('No se pudo leer el archivo: ' + (er.message || er)); }
+  }
+});
+function cargarScript(src) { return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('sin conexión para leer Excel; guárdalo como CSV')); document.head.appendChild(s); }); }
+async function leerTabla(f) {
+  if (/\.xlsx?$/i.test(f.name)) {
+    if (!window.XLSX) await cargarScript('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js');
+    const wb = XLSX.read(await f.arrayBuffer(), { type: 'array' });
+    return XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '' });
+  }
+  const txt = (await f.text()).replace(/^﻿/, '');
+  const sep = (txt.split('\n')[0].match(/;/g) || []).length >= (txt.split('\n')[0].match(/,/g) || []).length ? ';' : ',';
+  return txt.split(/\r?\n/).filter((l) => l.trim()).map((l) => { const out = []; let cur = '', q = false; for (const ch of l) { if (ch === '"') q = !q; else if (ch === sep && !q) { out.push(cur); cur = ''; } else cur += ch; } out.push(cur); return out.map((v) => v.trim()); });
+}
+function importarEquipos(filas) {
+  const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+  const cab = (filas[0] || []).map(norm);
+  const col = (re) => cab.findIndex((h) => re.test(h));
+  const c = { dorsal: col(/dorsal|^n(o|º|um)/), equipo: col(/equipo|team|nombre/), categoria: col(/categ/), piloto: col(/^piloto|conductor/), copiloto: col(/copiloto|navegante/) };
+  if (c.dorsal < 0 || c.categoria < 0) throw new Error('faltan las columnas Dorsal y Categoría');
+  const catDe = (v) => { const n = norm(v).replace(/×/g, 'x').replace(/\s/g, ''); return comp.config.categorias.find((k) => norm(k).replace(/×/g, 'x').replace(/\s/g, '') === n) || String(v).trim(); };
+  let nuevos = 0, act = 0, sinCat = 0;
+  for (const f of filas.slice(1)) {
+    const dorsal = String(f[c.dorsal] ?? '').trim(); if (!dorsal) continue;
+    const eq = { dorsal, equipo: c.equipo >= 0 ? String(f[c.equipo]).trim() : '', categoria: catDe(f[c.categoria]),
+      piloto: c.piloto >= 0 ? String(f[c.piloto]).trim() : '', copiloto: c.copiloto >= 0 ? String(f[c.copiloto]).trim() : '' };
+    if (!comp.config.categorias.includes(eq.categoria)) sinCat++;
+    const i = comp.equipos.findIndex((x) => String(x.dorsal) === dorsal);
+    if (i >= 0) { comp.equipos[i] = Object.assign(comp.equipos[i], eq); act++; } else { comp.equipos.push(eq); nuevos++; }
+  }
+  return { nuevos, act, sinCat };
+}
+
+/* =================== ETAPAS =================== */
+function crearEtapa() {
+  const n = comp.etapas.length + 1;
+  const pref = slug(comp.nombre).split('-').filter(Boolean).map((w) => (/^\d+$/.test(w) ? w : w[0])).join('').slice(0, 12) || 'nrc';
+  let id = pref + '-e' + n; let k = 2; while (comp.etapas.some((e) => e.id === id)) id = pref + '-e' + n + '-' + k++;
+  const ultima = comp.etapas[comp.etapas.length - 1];
+  const fecha = ultima && ultima.fecha ? new Date(Date.parse(ultima.fecha) + 86400000).toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10);
+  const et = { formato: 'nrc-etapa', version: 1, id, nombre: 'Etapa ' + n, fecha, offsetMin: ultima ? ultima.offsetMin : 60, horaLimite: ultima ? ultima.horaLimite : '18:00',
+    ventanas: ultima ? NRC.clonar(ultima.ventanas || {}) : {}, puntos: [], estado: 'borrador', config: null };
+  comp.etapas.push(et); guardar(); irEtapa(et.id, 'recorrido');
+}
+function vEtapas() {
+  const et = comp.etapas.find((e) => e.id === ui.etapa);
+  if (!et) return vListaEtapas();
+  const s = $('etapas');
+  const idx = comp.etapas.indexOf(et) + 1;
+  const acciones = [];
+  if (et.estado === 'borrador') acciones.push('<button class="btn primary" data-acc="publicar">Publicar etapa</button>');
+  if (et.estado !== 'borrador') acciones.push('<button class="btn primary" data-acc="exp-etapa">Exportar para participantes</button>');
+  if (et.estado === 'publicada') {
+    acciones.push('<button class="btn" data-acc="definitiva">Cerrar como definitiva</button>');
+    if (JSON.stringify(et.config) !== JSON.stringify(comp.config)) acciones.push('<button class="btn" data-acc="aplicar-cfg">Aplicar configuración actual</button>');
+    acciones.push('<button class="btn danger" data-acc="borrador">Volver a borrador</button>');
+  }
+  if (et.estado === 'definitiva') acciones.push('<button class="btn" data-acc="reabrir">Reabrir resultados</button>');
+  s.innerHTML = '<div class="crumbs"><a data-acc="lista">← Etapas</a><span class="muted">/</span><b>Etapa ' + idx + ' · ' + esc(et.nombre) + '</b>' + pill(estadoEtapa(et)) + '</div>' +
+    '<div class="bar top">' + acciones.join('') + '</div>' +
+    (et.estado !== 'borrador' && et.config && JSON.stringify(et.config) !== JSON.stringify(comp.config) ? '<div class="info">Esta etapa usa la configuración congelada al publicarla, que es distinta de la actual de la competición.</div>' : '') +
+    '<div class="subtabs">' + [['recorrido', 'Recorrido'], ['tracks', 'Tracks'], ['resultados', 'Resultados']].map(([k, t]) => '<button data-sub="' + k + '" class="' + (ui.sub === k ? 'on' : '') + '">' + t + '</button>').join('') + '</div>' +
+    '<div id="subvista"></div>';
+  s.querySelectorAll('[data-sub]').forEach((b) => b.onclick = () => { ui.sub = b.dataset.sub; ui.sel = null; ui.addTipo = null; vEtapas(); });
+  ({ recorrido: vRecorrido, tracks: vTracks, resultados: vResultados })[ui.sub](et);
+}
+function vListaEtapas() {
+  const s = $('etapas');
+  s.innerHTML = '<div class="card"><h2>Etapas de ' + esc(comp.nombre) + '</h2><p class="sub">Cada etapa pasa por Borrador (se diseña el recorrido) → Publicada (se envía a los equipos y recibe tracks) → Definitiva (resultados cerrados).</p>' +
+    '<div class="bar top"><button class="btn primary" data-acc="nueva-etapa">Nueva etapa</button></div>' +
+    (comp.etapas.length ? '<table><thead><tr><th class="num">N.º</th><th>Etapa</th><th>Fecha</th><th>Estado</th><th class="num">Puntos</th><th class="num">Tracks</th><th></th></tr></thead><tbody>' +
+      comp.etapas.map((et, i) => '<tr class="click" data-etapa="' + esc(et.id) + '"><td class="num">' + (i + 1) + '</td><td><b>' + esc(et.nombre) + '</b> <span class="muted">' + esc(et.id) + '</span></td><td>' + esc(et.fecha || '') + '</td><td>' + pill(estadoEtapa(et)) + '</td>' +
+        '<td class="num">' + et.puntos.length + '</td><td class="num">' + tracksDe(et).length + '</td><td style="white-space:nowrap">' +
+        '<button class="btn small" data-mover="' + i + '" data-dir="-1"' + (i ? '' : ' disabled') + '>↑</button> <button class="btn small" data-mover="' + i + '" data-dir="1"' + (i < comp.etapas.length - 1 ? '' : ' disabled') + '>↓</button> ' +
+        '<button class="btn small" data-dup="' + i + '">Duplicar</button> ' + (et.estado === 'borrador' && !tracksDe(et).length ? '<button class="btn small danger" data-borrar="' + i + '">Eliminar</button>' : '') + '</td></tr>').join('') + '</tbody></table>'
+      : '<div class="empty">Sin etapas.</div>') + '</div>';
+  s.querySelectorAll('tr[data-etapa]').forEach((tr) => tr.onclick = (e) => { if (e.target.closest('button')) return; irEtapa(tr.dataset.etapa, 'recorrido'); });
+}
+$('etapas').addEventListener('click', async (e) => {
+  const el = e.target.closest('button,a'); if (!el) return;
+  const et = comp.etapas.find((x) => x.id === ui.etapa);
+  const d = el.dataset;
+  if (d.acc === 'lista') { ui.etapa = null; render(); }
+  if (d.acc === 'nueva-etapa') crearEtapa();
+  if (d.mover != null) { const i = +d.mover, j = i + +d.dir; [comp.etapas[i], comp.etapas[j]] = [comp.etapas[j], comp.etapas[i]]; guardar(); vListaEtapas(); }
+  if (d.dup != null) {
+    const o = comp.etapas[+d.dup]; crearEtapa(); const n = comp.etapas[comp.etapas.length - 1];
+    n.nombre = o.nombre + ' (copia)'; n.puntos = NRC.clonar(o.puntos); n.ventanas = NRC.clonar(o.ventanas || {}); n.horaLimite = o.horaLimite; n.offsetMin = o.offsetMin; guardar(); vEtapas();
+  }
+  if (d.borrar != null) { const o = comp.etapas[+d.borrar]; if (!confirmar('borrar-et-' + o.id, 'Se eliminará «' + o.nombre + '».')) return; comp.etapas.splice(+d.borrar, 1); guardar(); vListaEtapas(); }
+  if (!et) return;
+  if (d.acc === 'publicar') {
+    const err = erroresEtapa(et);
+    if (err.length) { aviso('No se puede publicar: ' + err[0]); ui.sub = 'recorrido'; return vEtapas(); }
+    et.config = NRC.clonar(comp.config); et.estado = 'publicada'; et.publicada = new Date().toISOString(); guardar(); vEtapas();
+    aviso('Etapa publicada: exporta el archivo y envíalo a los equipos');
+  }
+  if (d.acc === 'exp-etapa') {
+    const { estado, config, publicada, definitiva, ...base } = et;
+    bajar('etapa-' + et.id + '.json', JSON.stringify(Object.assign(base, { config: cfgEtapa(et), exportada: new Date().toISOString() }), null, 2), 'application/json');
+  }
+  if (d.acc === 'aplicar-cfg') { if (!confirmar('aplicar', 'La etapa pasará a usar la configuración actual y se recalcularán sus resultados.')) return; et.config = NRC.clonar(comp.config); guardar(); vEtapas(); aviso('Configuración aplicada y resultados recalculados'); }
+  if (d.acc === 'borrador') { if (!confirmar('borrador', 'La etapa volverá a borrador. Si ya enviaste el archivo a los equipos, tendrás que enviarlo de nuevo.')) return; et.estado = 'borrador'; et.config = null; guardar(); ui.sub = 'recorrido'; vEtapas(); }
+  if (d.acc === 'definitiva') {
+    const res = resultadosEtapa(et);
+    const pend = res.filter((r) => r.estado !== 'validado' && r.estado !== 'excluido').length;
+    if (pend && !confirmar('def', pend + ' resultado(s) sin validar.')) return;
+    et.estado = 'definitiva'; et.definitiva = new Date().toISOString(); guardar(); vEtapas(); aviso('Resultados de la etapa cerrados como definitivos');
+  }
+  if (d.acc === 'reabrir') { et.estado = 'publicada'; guardar(); vEtapas(); }
+});
+function erroresEtapa(et) {
+  const n = (t) => et.puntos.filter((w) => w.tipo === t).length;
+  const err = [];
+  if (n('SALIDA') !== 1) err.push('la etapa debe tener exactamente una SALIDA (tiene ' + n('SALIDA') + ')');
+  if (n('META') !== 1) err.push('la etapa debe tener exactamente una META (tiene ' + n('META') + ')');
+  if (!et.puntos.some((w) => NRC.esPuntuable(cfgEtapa(et), w))) err.push('no hay ningún WP puntuable');
+  const ids = et.puntos.map((w) => w.id); const dup = ids.filter((x, i) => ids.indexOf(x) !== i);
+  if (dup.length) err.push('hay nombres repetidos: ' + [...new Set(dup)].join(', '));
+  if (!et.fecha) err.push('falta la fecha');
+  if (!et.horaLimite) err.push('falta la hora límite de llegada');
+  const catsUsadas = comp.equipos.length ? comp.config.categorias.filter((c) => comp.equipos.some((q) => q.categoria === c)) : comp.config.categorias;
+  const sinVentana = catsUsadas.filter((c) => !(et.ventanas && et.ventanas[c] && et.ventanas[c].desde && et.ventanas[c].hasta));
+  if (sinVentana.length) err.push('falta la ventana de salida de ' + sinVentana.join(', '));
+  return err;
+}
+
+/* ---------- Recorrido (con edición en el mapa) ---------- */
+let mapaRec = null, capaRec = null;
+function vRecorrido(et) {
+  const cfg = cfgEtapa(et);
+  const editable = et.estado === 'borrador';
+  const hayTracks = tracksDe(et).length > 0;
+  const tipos = cfg.tiposWP.map((t) => [t.id, t.color]).concat([['CP', '#7c3aed'], ['SALIDA', '#111827'], ['META', '#111827']]);
+  $('subvista').innerHTML =
+    (editable ? '<div class="info">Cuando el recorrido esté listo, pulsa <b>Publicar etapa</b>. Después aparecerá <b>Exportar para participantes</b>, que genera el archivo .json que se carga en la app.</div>' : '<div class="info">Etapa publicada: el recorrido está bloqueado. Para cambiarlo, vuelve a borrador.</div>') +
+    '<div class="card"><h2>Datos de la etapa</h2><div class="grid">' +
+    '<div><label>Nombre</label><input id="eNombre" value="' + esc(et.nombre) + '"' + (editable ? '' : ' disabled') + '></div>' +
+    '<div><label>Identificador</label><input id="eId" value="' + esc(et.id) + '"' + (editable && !hayTracks ? '' : ' disabled') + '></div>' +
+    '<div><label>Fecha</label><input type="date" id="eFecha" value="' + esc(et.fecha || '') + '"' + (editable ? '' : ' disabled') + '></div>' +
+    '<div><label>Hora oficial</label><select id="eOff"' + (editable ? '' : ' disabled') + '>' +
+    [[60, 'Marruecos (UTC+1)'], [0, 'UTC+0 (Canarias invierno, Marruecos en Ramadán)'], [120, 'UTC+2 (Península verano)']].map(([v, t]) => '<option value="' + v + '"' + (Number(et.offsetMin) === v ? ' selected' : '') + '>' + t + '</option>').join('') + '</select></div>' +
+    '<div><label>Hora límite de llegada</label><input type="time" id="eLimite" value="' + esc(et.horaLimite || '') + '"' + (editable ? '' : ' disabled') + '></div></div>' +
+    '<h3 class="cat">Ventanas de salida</h3><div class="grid">' + cfg.categorias.map((c) => { const v = (et.ventanas || {})[c] || {}; return '<div><label>' + esc(c) + ': desde – hasta</label><div style="display:flex;gap:6px"><input type="time" data-v="' + esc(c) + '" data-f="desde" value="' + esc(v.desde || '') + '"' + (editable ? '' : ' disabled') + '><input type="time" data-v="' + esc(c) + '" data-f="hasta" value="' + esc(v.hasta || '') + '"' + (editable ? '' : ' disabled') + '></div></div>'; }).join('') + '</div></div>' +
+    '<div class="card"><h2>Waypoints</h2>' +
+    (editable ? '<div class="tool"><b>Añadir en el mapa:</b>' + tipos.map(([t, c]) => '<button class="btn small' + (ui.addTipo === t ? ' on' : '') + '" style="--c:' + c + '" data-addtipo="' + t + '">' + t + '</button>').join('') +
+      '<span class="hint" id="hint">' + (ui.addTipo ? 'Toca el mapa para añadir ' + ui.addTipo + '. Vuelve a pulsar el botón para terminar.' : 'Elige un tipo y toca el mapa. Arrastra un punto para moverlo; haz clic en él para cambiarlo o borrarlo.') + '</span></div>' : '') +
+    '<div id="mapRec" class="map edit"></div>' +
+    '<div class="bar">' + (editable ? '<button class="btn" data-acc="imp-wp">Importar GPX / KML</button>' : '') + '<button class="btn" data-acc="exp-gpx" title="Solo los puntos, para Google Earth u otros GPS. No sirve para la app.">Exportar WP en GPX (Google Earth)</button>' +
+    (editable ? '<button class="btn danger" data-acc="vaciar">Vaciar</button>' : '') + '<span class="muted" id="wpResumen"></span></div>' +
+    '<div id="wpAvisos"></div><div class="scroll" style="margin-top:8px"><table id="tWP"></table></div></div>';
+
+  const onIn = (id, fn) => { const el = $(id); if (el) el.onchange = () => { fn(el.value); guardar(); }; };
+  onIn('eNombre', (v) => { et.nombre = v; });
+  onIn('eId', (v) => { const n = slug(v); if (n && !comp.etapas.some((x) => x !== et && x.id === n)) { const viejo = et.id; et.id = n; ui.etapa = n; for (const k of ['manual', 'validados']) if (comp[k][viejo]) { comp[k][n] = comp[k][viejo]; delete comp[k][viejo]; } } else aviso('Identificador no válido o repetido'); $('eId').value = et.id; });
+  onIn('eFecha', (v) => { et.fecha = v; });
+  onIn('eOff', (v) => { et.offsetMin = Number(v); });
+  onIn('eLimite', (v) => { et.horaLimite = v; });
+  $('subvista').querySelectorAll('[data-v]').forEach((i) => i.onchange = () => { et.ventanas = et.ventanas || {}; et.ventanas[i.dataset.v] = et.ventanas[i.dataset.v] || {}; et.ventanas[i.dataset.v][i.dataset.f] = i.value; guardar(); });
+
+  if (mapaRec) { mapaRec.remove(); mapaRec = null; }
+  mapaRec = L.map('mapRec');
+  L.tileLayer('https://a.tile.opentopomap.org/{z}/{x}/{y}.png', { maxZoom: 17, attribution: '© OpenStreetMap · © OpenTopoMap (CC-BY-SA)' }).addTo(mapaRec);
+  capaRec = L.layerGroup().addTo(mapaRec);
+  const b = L.latLngBounds(et.puntos.map((w) => [w.lat, w.lon]));
+  if (b.isValid()) mapaRec.fitBounds(b.pad(.15), { maxZoom: 15 });
+  else { const otra = comp.etapas.find((x) => x.puntos.length); if (otra) mapaRec.fitBounds(L.latLngBounds(otra.puntos.map((w) => [w.lat, w.lon])).pad(.2)); else mapaRec.setView([31.0, -5.5], 6); }
+  mapaRec.getContainer().classList.toggle('adding', !!ui.addTipo);
+  mapaRec.on('click', (e) => { if (editable && ui.addTipo) anadirWP(et, ui.addTipo, e.latlng.lat, e.latlng.lng); });
+  pintarWPs(et);
+}
+function anadirWP(et, tipo, lat, lon) {
+  lat = +lat.toFixed(6); lon = +lon.toFixed(6);
+  if (tipo === 'SALIDA' || tipo === 'META') {
+    const ya = et.puntos.find((w) => w.tipo === tipo);
+    if (ya) { ya.lat = lat; ya.lon = lon; guardar(); pintarWPs(et); aviso(tipo + ' movida'); return; }
+  }
+  const nombre = NRC.siguienteNombre(et.puntos, tipo);
+  et.puntos.push({ id: nombre, nombre, tipo, lat, lon });
+  ui.wpSel = nombre; guardar(); pintarWPs(et);
+}
+function pintarWPs(et) {
+  const cfg = cfgEtapa(et);
+  const editable = et.estado === 'borrador';
+  const cats = cfg.categorias;
+  capaRec.clearLayers();
+  et.puntos.forEach((w, i) => {
+    const color = NRC.colorWP(cfg, w);
+    L.circle([w.lat, w.lon], { radius: NRC.radioWP(cfg, w, cats[0]), color, weight: 1, fillOpacity: .1, interactive: false }).addTo(capaRec);
+    const pts = NRC.esPuntuable(cfg, w) ? ' · ' + NRC.puntosWP(cfg, w, cats[0]) + (cats.some((c) => NRC.puntosWP(cfg, w, c) !== NRC.puntosWP(cfg, w, cats[0])) ? '…' : '') : '';
+    const m = L.marker([w.lat, w.lon], { draggable: editable, autoPan: true, icon: L.divIcon({ className: '', iconSize: null, html: '<div class="wpm' + (ui.wpSel === w.id ? ' sel' : '') + '" style="--c:' + color + '">' + esc(w.nombre) + pts + '</div>' }) }).addTo(capaRec);
+    L.circleMarker([w.lat, w.lon], { radius: 3, color, fillOpacity: 1, interactive: false }).addTo(capaRec);
+    m.on('dragend', () => { const p = m.getLatLng(); w.lat = +p.lat.toFixed(6); w.lon = +p.lng.toFixed(6); guardar(); pintarWPs(et); });
+    m.on('click', () => {
+      ui.wpSel = w.id;
+      const html = '<div style="min-width:190px"><b>' + esc(w.nombre) + '</b><div class="muted" style="font-size:12px">' + w.lat.toFixed(5) + ', ' + w.lon.toFixed(5) + '</div>' +
+        (editable ? '<label style="margin-top:6px">Tipo</label><select data-poptipo="' + i + '">' + NRC.clonar(cfg.tiposWP.map((t) => t.id)).concat(NRC.TIPOS_ESPECIALES).map((t) => '<option' + (t === w.tipo ? ' selected' : '') + '>' + t + '</option>').join('') + '</select>' +
+          '<div style="margin-top:8px;display:flex;gap:6px"><button class="btn small danger" data-popdel="' + i + '">Borrar</button></div>' : '<div>' + esc(w.tipo) + '</div>') + '</div>';
+      m.bindPopup(html, { offset: [0, -24] }).openPopup();
+      const pop = m.getPopup().getElement();
+      if (pop && editable) {
+        const sel = pop.querySelector('[data-poptipo]');
+        if (sel) sel.onchange = (ev) => { ev.stopPropagation(); w.tipo = sel.value; mapaRec.closePopup(); guardar(); pintarWPs(et); };
+        const del = pop.querySelector('[data-popdel]');
+        if (del) del.onclick = () => { et.puntos.splice(et.puntos.indexOf(w), 1); mapaRec.closePopup(); guardar(); pintarWPs(et); aviso(w.nombre + ' borrado'); };
+      }
+      const fila = document.querySelector('#tWP tr[data-i="' + i + '"]'); document.querySelectorAll('#tWP tr.sel').forEach((t) => t.classList.remove('sel')); if (fila) { fila.classList.add('sel'); }
+    });
+  });
+  // Tabla
+  const tipos = cfg.tiposWP.map((t) => t.id).concat(NRC.TIPOS_ESPECIALES);
+  const dis = editable ? '' : ' disabled';
+  $('tWP').innerHTML = '<thead><tr><th>Nombre</th><th>Tipo</th><th class="num">Puntos (' + cats.map(esc).join(' / ') + ')</th><th>Categorías</th><th>CP hasta</th><th class="num">Latitud</th><th class="num">Longitud</th><th></th></tr></thead><tbody>' +
+    et.puntos.map((w, i) => '<tr data-i="' + i + '" class="' + (ui.wpSel === w.id ? 'sel' : '') + '"><td><input data-w="' + i + '" data-f="nombre" value="' + esc(w.nombre) + '"' + dis + '></td>' +
+      '<td><select data-w="' + i + '" data-f="tipo"' + dis + '>' + tipos.map((t) => '<option' + (t === w.tipo ? ' selected' : '') + '>' + t + '</option>').join('') + '</select></td>' +
+      '<td class="num muted">' + (NRC.esPuntuable(cfg, w) ? cats.map((c) => NRC.puntosWP(cfg, w, c)).join(' / ') : '—') + '</td>' +
+      '<td><div class="cats">' + cats.map((c) => '<label><input type="checkbox" data-w="' + i + '" data-cat="' + esc(c) + '"' + (NRC.aplica(w, c) ? ' checked' : '') + dis + '>' + esc(c) + '</label>').join('') + '</div></td>' +
+      '<td>' + (w.tipo === 'CP' ? '<input type="time" data-w="' + i + '" data-f="hasta" value="' + esc(w.hasta || '') + '"' + dis + '>' : '') + '</td>' +
+      '<td class="num"><input type="number" step="any" data-w="' + i + '" data-f="lat" value="' + w.lat + '"' + dis + ' style="width:120px"></td>' +
+      '<td class="num"><input type="number" step="any" data-w="' + i + '" data-f="lon" value="' + w.lon + '"' + dis + ' style="width:120px"></td>' +
+      '<td>' + (editable ? '<button class="btn small danger" data-delwp="' + i + '">×</button>' : '') + '</td></tr>').join('') + '</tbody>';
+  const n = (t) => et.puntos.filter((w) => w.tipo === t).length;
+  $('wpResumen').textContent = et.puntos.length + ' puntos · ' + cfg.tiposWP.map((t) => n(t.id) + ' ' + t.id).join(' · ') + ' · ' + n('CP') + ' CP';
+  $('wpAvisos').innerHTML = editable ? erroresEtapa(et).map((a) => '<div class="warn">Para publicar: ' + esc(a) + '.</div>').join('') : '';
+}
+$('etapas').addEventListener('change', (e) => {
+  const el = e.target;
+  const et = comp.etapas.find((x) => x.id === ui.etapa); if (!et || et.estado !== 'borrador') return;
+  const i = el.dataset.w != null ? +el.dataset.w : el.dataset.poptipo != null ? +el.dataset.poptipo : null;
+  if (i == null) return;
+  const w = et.puntos[i];
+  if (el.dataset.poptipo != null) return;
+  else if (el.dataset.cat) { const sel = comp.config.categorias.filter((c) => (c === el.dataset.cat ? el.checked : NRC.aplica(w, c))); w.categorias = sel.length === comp.config.categorias.length ? [] : sel; }
+  else if (el.dataset.f === 'lat' || el.dataset.f === 'lon') { const v = Number(el.value); if (isFinite(v)) w[el.dataset.f] = v; }
+  else if (el.dataset.f === 'nombre') { const v = el.value.trim(); if (!v) return; if (et.puntos.some((x) => x !== w && x.id === v)) { aviso('Ya hay un punto con ese nombre'); el.value = w.nombre; return; } w.nombre = v; w.id = v; ui.wpSel = v; }
+  else w[el.dataset.f] = el.value;
+  guardar(); pintarWPs(et);
+});
+$('etapas').addEventListener('click', async (e) => {
+  const el = e.target.closest('button'); if (!el) return;
+  const et = comp.etapas.find((x) => x.id === ui.etapa); if (!et || ui.sub !== 'recorrido') return;
+  const d = el.dataset;
+  if (d.addtipo) {
+    ui.addTipo = ui.addTipo === d.addtipo ? null : d.addtipo;
+    document.querySelectorAll('[data-addtipo]').forEach((b) => b.classList.toggle('on', b.dataset.addtipo === ui.addTipo));
+    $('hint').textContent = ui.addTipo ? 'Toca el mapa para añadir ' + ui.addTipo + '. Vuelve a pulsar el botón para terminar.' : 'Elige un tipo y toca el mapa. Arrastra un punto para moverlo; haz clic en él para cambiarlo o borrarlo.';
+    mapaRec.getContainer().classList.toggle('adding', !!ui.addTipo);
+  }
+  if (d.delwp != null) { et.puntos.splice(+d.delwp, 1); mapaRec.closePopup(); guardar(); pintarWPs(et); }
+  if (d.acc === 'imp-wp') {
+    const [f] = await elegirArchivos('.gpx,.kml'); if (!f) return;
+    const lista = NRC.leerWaypoints(await f.text());
+    if (!lista.length) return aviso('El archivo no tiene puntos (si es KMZ, guárdalo como KML)');
+    const usados = new Set(et.puntos.map((w) => w.id));
+    for (const p of lista) { let id = p.nombre.trim(); let k = 2; while (usados.has(id)) id = p.nombre.trim() + '-' + k++; usados.add(id); et.puntos.push({ id, nombre: id, tipo: NRC.inferirTipo(p.nombre), lat: p.lat, lon: p.lon }); }
+    guardar(); vEtapas(); aviso(lista.length + ' puntos importados');
+  }
+  if (d.acc === 'exp-gpx') bajar('waypoints-' + et.id + '.gpx', NRC.crearGPXWaypoints(et, cfgEtapa(et)), 'application/gpx+xml');
+  if (d.acc === 'vaciar') { if (!confirmar('vaciar', 'Se borrarán todos los puntos de la etapa.')) return; et.puntos = []; guardar(); vEtapas(); }
+});
+
+/* ---------- Tracks ---------- */
+function vTracks(et) {
+  const v = $('subvista');
+  if (et.estado === 'borrador') { v.innerHTML = '<div class="card"><div class="empty">Publica la etapa para poder recibir tracks.</div></div>'; return; }
+  const res = resultadosEtapa(et);
+  const porDorsal = Object.fromEntries(res.map((r) => [String(r.dorsal), r]));
+  const filas = comp.equipos.slice().sort((a, b) => Number(a.dorsal) - Number(b.dorsal)).map((eq) => ({ eq, r: porDorsal[String(eq.dorsal)] }));
+  for (const r of res) if (!inscrito(r.dorsal)) filas.push({ eq: { dorsal: r.dorsal, equipo: r.equipo, categoria: r.categoria, noInscrito: true }, r });
+  const recibidos = filas.filter((f) => f.r).length;
+  const faltan = filas.filter((f) => !f.r && !f.eq.noInscrito);
+  v.innerHTML = '<div class="card"><h2>Tracks recibidos: ' + recibidos + (comp.equipos.length ? ' de ' + comp.equipos.length : '') + '</h2>' +
+    (et.estado === 'definitiva' ? '<div class="info">Resultados definitivos: para cargar más tracks, reabre los resultados.</div>' :
+      '<div class="drop" id="drop">Arrastra aquí los GPX que envían los equipos o <button class="btn small" data-acc="subir">elige archivos</button></div>') +
+    (faltan.length ? '<div class="warn">Faltan ' + faltan.length + ': ' + faltan.map((f) => esc(f.eq.dorsal)).join(', ') + '</div>' : (comp.equipos.length && recibidos ? '<div class="okmsg">Han llegado los tracks de todos los inscritos.</div>' : '')) +
+    '<div class="scroll"><table><thead><tr><th>Dorsal</th><th>Equipo</th><th>Categoría</th><th>Track</th><th class="num">Puntos GPS</th><th>Integridad</th><th>Cargado</th><th></th></tr></thead><tbody>' +
+    filas.map(({ eq, r }) => {
+      const t = r && r.track;
+      return '<tr><td><b>' + esc(eq.dorsal) + '</b></td><td>' + esc(eq.equipo) + (eq.noInscrito ? ' <span class="pill st-rev">no inscrito</span>' : '') + '</td><td>' + esc(eq.categoria) + '</td>' +
+        '<td>' + (t ? esc(t.archivo) : '<span class="pill st-falta">Falta</span>') + '</td><td class="num">' + (t ? t.leido.puntos.length : '') + '</td>' +
+        '<td>' + (t ? (t.huellaOk === true ? '<span class="ok">Íntegro</span>' : t.huellaOk === false ? '<span class="bad">Modificado</span>' : '<span class="bad">Sin huella</span>') : '') + '</td>' +
+        '<td>' + (t ? new Date(t.cargado).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' }) : '') + '</td>' +
+        '<td>' + (t && et.estado !== 'definitiva' ? '<button class="btn small danger" data-quitar="' + esc(t.k) + '">Quitar</button>' : '') + '</td></tr>';
+    }).join('') + '</tbody></table></div></div>';
+  const drop = $('drop');
+  if (drop) {
+    drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('over'); });
+    drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+    drop.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('over'); subirTracks(et, [...e.dataTransfer.files].filter((f) => /\.gpx$/i.test(f.name))); });
+  }
+}
+async function subirTracks(et, files) {
+  let ok = 0; const errores = []; const otras = new Set();
+  for (const f of files) { const r = await anadirTrack(et, await f.text(), f.name); if (r.ok) { ok++; if (r.otra) otras.add(r.otra.nombre); } else errores.push(r.error); }
+  vEtapas();
+  aviso(ok + ' track(s) cargados' + (otras.size ? ' (algunos en ' + [...otras].join(', ') + ')' : '') + (errores.length ? ' · ' + errores.length + ' rechazados: ' + errores.join('; ') : ''));
+}
+$('etapas').addEventListener('click', async (e) => {
+  const el = e.target.closest('button'); if (!el || ui.sub !== 'tracks') return;
+  const et = comp.etapas.find((x) => x.id === ui.etapa); if (!et) return;
+  if (el.dataset.acc === 'subir') subirTracks(et, await elegirArchivos('.gpx', true));
+  if (el.dataset.quitar) { if (!confirmar('q-' + el.dataset.quitar, 'Se quitará este track.')) return; await db.del(el.dataset.quitar); delete tracks[el.dataset.quitar]; vEtapas(); }
+});
+
+/* ---------- Resultados de la etapa ---------- */
+let mapaDet = null;
+function vResultados(et) {
+  const v = $('subvista');
+  const velo = document.querySelector('.velo'); if (velo) velo.classList.remove('on');
+  if (et.estado === 'borrador') { v.innerHTML = '<div class="card"><div class="empty">Publica la etapa para ver resultados.</div></div>'; return; }
+  const res = resultadosEtapa(et);
+  if (!res.length) { v.innerHTML = '<div class="card"><div class="empty">Sin tracks todavía. Cárgalos en la pestaña Tracks.</div></div>'; return; }
+  const cfg = cfgEtapa(et);
+  const rev = res.filter((r) => r.estado === 'revision').length;
+  const limpios = res.filter((r) => r.estado === 'provisional').length;
+  let html = '<div class="card"><div class="bar top">' +
+    (et.estado !== 'definitiva' ? '<button class="btn" data-acc="val-limpios"' + (limpios ? '' : ' disabled') + '>Validar los ' + limpios + ' sin anomalías</button>' : '') +
+    '<button class="btn" data-acc="csv-etapa">Exportar clasificación (CSV)</button></div>' +
+    (rev ? '<div class="warn">' + rev + ' equipo(s) en revisión: revisa sus anomalías antes de validar.</div>' : '<div class="okmsg">Ningún track con anomalías.</div>');
+  for (const c of cfg.categorias) {
+    const l = ordenCat(res.filter((r) => r.categoria === c));
+    if (!l.length) continue;
+    html += '<h3 class="cat">' + esc(c) + '</h3><div class="scroll"><table><thead><tr><th class="num">Pos.</th><th>Dorsal</th><th>Equipo</th><th class="num">Salida</th><th class="num">Llegada</th><th class="num">WP</th><th class="num">Puntos WP</th><th class="num" title="Puntos provisionales que mostró la app al equipo">App</th><th class="num">Penal.</th><th class="num">Total</th><th>Estado</th></tr></thead><tbody>';
+    l.forEach((r, i) => {
+      const pen = r.penalizaciones.reduce((s, p) => s + p.puntos, 0);
+      html += '<tr class="click' + (r.estado === 'revision' ? ' rev' : '') + (ui.sel === String(r.dorsal) ? ' sel' : '') + '" data-dorsal="' + esc(r.dorsal) + '"><td class="num">' + (i + 1) + '</td><td><b>' + esc(r.dorsal) + '</b></td><td>' + esc(r.equipo) + '</td>' +
+        '<td class="num">' + NRC.msAHora(r.salida, off(et)) + '</td><td class="num">' + NRC.msAHora(r.llegada, off(et)) + '</td><td class="num">' + r.alcanzados.length + '</td>' +
+        '<td class="num">' + r.puntosWP + '</td>' +
+        '<td class="num">' + (r.app ? (r.app.puntos === r.puntosWPTrack ? r.app.puntos : '<b class="bad" title="La app mostró ' + r.app.puntos + ' puntos y el track da ' + r.puntosWPTrack + '">' + r.app.puntos + '</b>') : '<span class="muted">—</span>') + '</td>' +
+        '<td class="num">' + (pen ? '−' + pen : '0') + '</td><td class="num"><b>' + r.total + '</b>' + (r.correcciones.length ? ' <span title="Con correcciones del director de carrera">✎</span>' : '') + (r.nula ? ' <span class="pill st-nula">no puntúa</span>' : '') + '</td>' +
+        '<td>' + pill(ESTADO[r.estado]) + (r.anomalias.length ? ' <span class="bad" title="' + esc(r.anomalias.join(' · ')) + '">⚠ ' + r.anomalias.length + '</span>' : '') + '</td></tr>';
+    });
+    html += '</tbody></table></div>';
+  }
+  html += '</div>';
+  v.innerHTML = '<div class="split"><div>' + html + '</div><div class="card" id="rDetalle"><p class="muted">Selecciona un equipo para ver su track, sus WP y añadir penalizaciones manuales.</p></div></div>';
+  v.querySelectorAll('tr[data-dorsal]').forEach((tr) => tr.onclick = () => { ui.sel = tr.dataset.dorsal; vResultados(et); });
+  if (ui.sel) detalle(et, res.find((r) => String(r.dorsal) === ui.sel));
+}
+/* ---------- Correcciones del director de carrera ---------- */
+function tablaWPDetalle(et, r, cerrada) {
+  const cfg = cfgEtapa(et); const o = off(et);
+  const aj = ajustesDe(et, r.dorsal) || {};
+  const app = (r.track.leido.resumen && r.track.resumenOk !== false) ? (r.track.leido.resumen.wps || {}) : null;
+  const filas = et.puntos.filter((w) => NRC.aplica(w, r.categoria) && NRC.esPuntuable(cfg, w)).map((w) => {
+    const alc = r.alcanzados.find((a) => a.id === w.id);
+    const anul = r.anulados.find((a) => a.id === w.id);
+    const corr = (aj.wps || {})[w.id];
+    const tTrack = alc && alc.t != null ? alc.t : anul ? anul.t : null;
+    let estado, boton = '';
+    if (alc && alc.corregido) { estado = ' <span class="pill st-val">dado por alcanzado</span>'; boton = 'deshacer'; }
+    else if (alc) { estado = ' <span class="ok">✓</span>'; boton = 'quitar'; }
+    else if (anul) { estado = ' <span class="pill st-nula">anulado</span>'; boton = 'deshacer'; }
+    else { estado = ''; boton = 'anadir'; }
+    const txtBoton = { quitar: 'Anular', anadir: 'Dar por alcanzado', deshacer: 'Deshacer' }[boton];
+    const difApp = app && ((!!app[w.id]) !== r.wpTrack.includes(w.id));
+    return '<tr' + (difApp && !corr ? ' class="rev"' : '') + '><td><b>' + esc(w.nombre) + '</b>' + estado + (corr ? '<div class="muted" style="font-size:12px">Motivo: ' + esc(corr.motivo) + '</div>' : '') + '</td>' +
+      '<td class="num">' + (tTrack != null ? NRC.msAHora(tTrack, o) : '<span class="muted">—</span>') + '</td>' +
+      (app ? '<td class="num">' + (app[w.id] ? NRC.msAHora(app[w.id], o) : '<span class="muted">—</span>') + '</td>' : '') +
+      '<td class="num">' + (alc ? alc.puntos : '<s class="muted">' + NRC.puntosWP(cfg, w, r.categoria) + '</s>') + '</td>' +
+      '<td style="text-align:right;white-space:nowrap">' + (cerrada ? '' : '<button class="btn small' + (boton === 'quitar' ? ' danger' : '') + '" data-corr="' + boton + '" data-wp="' + esc(w.id) + '">' + txtBoton + '</button>') + '</td></tr>';
+  });
+  return '<h3 class="cat">Waypoints (' + r.alcanzados.length + ' cuentan · ' + r.puntosWP + ' puntos)</h3>' +
+    '<table class="tabwp"><thead><tr><th>WP</th><th class="num">Track</th>' + (app ? '<th class="num">App</th>' : '') + '<th class="num">Pts</th><th></th></tr></thead><tbody>' + filas.join('') + '</tbody></table>';
+}
+function bloqueAjustes(et, r, cerrada) {
+  const aj = ajustesDe(et, r.dorsal) || {};
+  const lista = (aj.puntos || []).map((x, i) => '<tr><td>' + (x.valor > 0 ? '+' : '−') + Math.abs(x.valor) + ' puntos</td><td>' + esc(x.motivo) + '</td><td class="muted" style="font-size:12px">' + (x.fecha ? new Date(x.fecha).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' }) : '') + '</td><td>' + (cerrada ? '' : '<button class="btn small danger" data-quitaraj="' + i + '">Quitar</button>') + '</td></tr>').join('');
+  return '<h3 class="cat">Ajuste de puntos del director</h3>' +
+    (lista ? '<table><tbody>' + lista + '</tbody></table>' : '<p class="muted">Sin ajustes.</p>') +
+    (cerrada ? '' : '<div style="display:flex;gap:6px;margin-top:6px"><input type="number" id="ajValor" placeholder="± puntos" style="width:110px"><input id="ajMotivo" placeholder="Motivo (obligatorio)"><button class="btn small" id="ajAnadir">Añadir</button></div>');
+}
+function enlazarCorrecciones(et, r) {
+  const d = $('rDetalle');
+  const guardarAj = (fn) => {
+    comp.ajustes[et.id] = comp.ajustes[et.id] || {};
+    const aj = comp.ajustes[et.id][r.dorsal] = comp.ajustes[et.id][r.dorsal] || { wps: {}, puntos: [] };
+    aj.wps = aj.wps || {}; aj.puntos = aj.puntos || [];
+    fn(aj);
+    if (!Object.keys(aj.wps).length && !aj.puntos.length) delete comp.ajustes[et.id][r.dorsal];
+    // Una corrección cambia el resultado: deja de estar validado hasta que se revise de nuevo
+    if (comp.validados[et.id]) delete comp.validados[et.id][r.dorsal];
+    guardar(); vResultados(et);
+  };
+  d.querySelectorAll('[data-corr]').forEach((b) => b.onclick = () => {
+    const id = b.dataset.wp; const acc = b.dataset.corr;
+    if (acc === 'deshacer') return guardarAj((aj) => { delete aj.wps[id]; });
+    const w = et.puntos.find((x) => x.id === id);
+    const motivo = (prompt((acc === 'quitar' ? 'Anular ' : 'Dar por alcanzado ') + w.nombre + ' al dorsal ' + r.dorsal + '.\nMotivo de la corrección:') || '').trim();
+    if (!motivo) return aviso('Sin motivo no se guarda la corrección');
+    guardarAj((aj) => { aj.wps[id] = { accion: acc, motivo, fecha: new Date().toISOString() }; });
+    aviso((acc === 'quitar' ? 'Anulado ' : 'Dado por alcanzado ') + w.nombre);
+  });
+  d.querySelectorAll('[data-quitaraj]').forEach((b) => b.onclick = () => guardarAj((aj) => { aj.puntos.splice(+b.dataset.quitaraj, 1); }));
+  const bA = $('ajAnadir');
+  if (bA) bA.onclick = () => {
+    const valor = Math.round(Number($('ajValor').value)); const motivo = $('ajMotivo').value.trim();
+    if (!valor) return aviso('Indica los puntos a sumar (positivo) o restar (negativo)');
+    if (!motivo) return aviso('Indica el motivo del ajuste');
+    guardarAj((aj) => { aj.puntos.push({ valor, motivo, fecha: new Date().toISOString() }); });
+    aviso('Ajuste de ' + (valor > 0 ? '+' : '') + valor + ' puntos guardado');
+  };
+}
+function detalle(et, r) {
+  if (!r) return;
+  const cfg = cfgEtapa(et);
+  const cerrada = et.estado === 'definitiva';
+  const man = ((comp.manual[et.id] || {})[r.dorsal]) || {};
+  const manuales = cfg.penalizaciones.filter((p) => !p.auto);
+  const o = off(et);
+  $('rDetalle').innerHTML =
+    '<h2>Dorsal ' + esc(r.dorsal) + ' · ' + esc(r.equipo) + '</h2><p class="sub">' + esc(r.categoria) + ' · ' + pill(ESTADO[r.estado]) + '</p>' +
+    '<div class="mapwrap" id="mapWrapDet"><div id="mapDet" class="map" style="height:300px"></div><button class="btn small ampliar" id="bAmpliar" type="button">⤢ Ampliar mapa</button></div>' +
+    '<div class="kv"><b>Salida</b><span>' + NRC.msAHora(r.salida, o, true) + '</span><b>Llegada</b><span>' + NRC.msAHora(r.llegada, o, true) + '</span>' +
+    '<b>Puntos GPS</b><span>' + r.numPuntos + '</span><b>Total</b><span><b style="color:var(--ink)">' + r.total + '</b>' + (r.nula ? ' · ' + esc(r.motivoNula) : '') + '</span></div>' +
+    (r.anomalias.length ? '<div class="warn"><b>Anomalías</b><ul class="plain">' + r.anomalias.map((a) => '<li>' + esc(a) + '</li>').join('') + '</ul></div>' : '') +
+    tablaWPDetalle(et, r, cerrada) +
+    (r.cps.length ? '<h3 class="cat">Controles de paso</h3><table><tbody>' + r.cps.map((c) => '<tr><td>' + esc(c.nombre) + '</td><td class="num">' + (c.t ? NRC.msAHora(c.t, o) : '<span class="bad">No pasa (a ' + c.dmin + ' m)</span>') + '</td></tr>').join('') + '</tbody></table>' : '') +
+    '<h3 class="cat">Penalizaciones</h3>' +
+    (r.penalizaciones.length ? '<table><tbody>' + r.penalizaciones.map((p) => '<tr><td>' + esc(p.nombre) + (p.detalle ? ' <span class="muted">(' + esc(p.detalle) + ')</span>' : '') + (p.manual ? ' <span class="pill st-prov">manual</span>' : '') + '</td><td class="num">×' + p.cantidad + '</td><td class="num">' + (p.puntos ? '−' + p.puntos : '') + '</td></tr>').join('') + '</tbody></table>' : '<p class="muted">Sin penalizaciones.</p>') +
+    bloqueAjustes(et, r, cerrada) +
+    '<h3 class="cat">Penalizaciones manuales</h3><table><tbody>' + manuales.map((p) => '<tr><td>' + esc(p.nombre) + '</td><td class="num" style="width:90px"><input type="number" min="0" data-man="' + esc(p.id) + '" value="' + esc(man[p.id] || '') + '" placeholder="0"' + (cerrada ? ' disabled' : '') + '></td></tr>').join('') + '</tbody></table>' +
+    (cerrada ? '' : '<div class="bar">' + (r.estado === 'validado' ? '<button class="btn" data-val="0">Volver a provisional</button>' : '<button class="btn primary" data-val="1">Validar resultado</button>') + '</div>');
+  $('rDetalle').querySelectorAll('[data-man]').forEach((i) => i.onchange = () => {
+    comp.manual[et.id] = comp.manual[et.id] || {}; comp.manual[et.id][r.dorsal] = comp.manual[et.id][r.dorsal] || {};
+    comp.manual[et.id][r.dorsal][i.dataset.man] = Number(i.value) || 0; guardar(); vResultados(et);
+  });
+  enlazarCorrecciones(et, r);
+  $('rDetalle').querySelectorAll('[data-val]').forEach((b) => b.onclick = () => {
+    comp.validados[et.id] = comp.validados[et.id] || {};
+    if (b.dataset.val === '1') comp.validados[et.id][r.dorsal] = true; else delete comp.validados[et.id][r.dorsal];
+    guardar(); vResultados(et);
+  });
+  if (mapaDet) mapaDet.remove();
+  mapaDet = L.map('mapDet');
+  L.tileLayer('https://a.tile.opentopomap.org/{z}/{x}/{y}.png', { maxZoom: 17, attribution: '© OpenStreetMap · © OpenTopoMap (CC-BY-SA)' }).addTo(mapaDet);
+  const hechos = new Set(r.alcanzados.map((a) => a.id).concat(r.cps.filter((c) => c.t).map((c) => c.id)));
+  for (const w of et.puntos.filter((w) => NRC.aplica(w, r.categoria))) {
+    const ok = hechos.has(w.id) || (w.tipo === 'SALIDA' && r.salida) || (w.tipo === 'META' && r.llegada);
+    L.circle([w.lat, w.lon], { radius: NRC.radioWP(cfg, w, r.categoria), color: ok ? '#15803d' : NRC.colorWP(cfg, w), weight: 2, fillOpacity: ok ? .35 : .08 }).bindTooltip(w.nombre).addTo(mapaDet);
+  }
+  const linea = L.polyline(r.track.leido.puntos.map((p) => [p.lat, p.lon]), { color: '#2563eb', weight: 3 }).addTo(mapaDet);
+  const b = linea.getBounds(); et.puntos.forEach((w) => b.extend([w.lat, w.lon])); mapaDet.fitBounds(b.pad(.05));
+  // Ampliar el mapa a casi toda la pantalla y volver a su tamaño (también con la tecla Esc)
+  const wrap = $('mapWrapDet'), btn = $('bAmpliar');
+  let velo = document.querySelector('.velo'); if (!velo) { velo = document.createElement('div'); velo.className = 'velo'; document.body.appendChild(velo); }
+  const ampliar = (on) => {
+    wrap.classList.toggle('grande', on); velo.classList.toggle('on', on);
+    btn.textContent = on ? '✕ Volver al tamaño normal' : '⤢ Ampliar mapa';
+    setTimeout(() => { mapaDet.invalidateSize(); mapaDet.fitBounds(b.pad(.05)); }, 30);
+  };
+  btn.onclick = () => ampliar(!wrap.classList.contains('grande'));
+  velo.onclick = () => ampliar(false);
+  document.onkeydown = (ev) => { if (ev.key === 'Escape' && wrap.classList.contains('grande')) ampliar(false); };
+}
+$('etapas').addEventListener('click', (e) => {
+  const el = e.target.closest('button'); if (!el || ui.sub !== 'resultados') return;
+  const et = comp.etapas.find((x) => x.id === ui.etapa); if (!et) return;
+  if (el.dataset.acc === 'val-limpios') {
+    comp.validados[et.id] = comp.validados[et.id] || {};
+    let n = 0; for (const r of resultadosEtapa(et)) if (r.estado === 'provisional') { comp.validados[et.id][r.dorsal] = true; n++; }
+    guardar(); vResultados(et); aviso(n + ' resultados validados');
+  }
+  if (el.dataset.acc === 'csv-etapa') {
+    const res = resultadosEtapa(et); const cfg = cfgEtapa(et);
+    const filas = [['Categoria', 'Posicion', 'Dorsal', 'Equipo', 'Salida', 'Llegada', 'WP', 'Puntos WP', 'Puntos app', 'Penalizaciones', 'Correcciones', 'Total', 'No puntua', 'Estado', 'Anomalias']];
+    for (const c of cfg.categorias) ordenCat(res.filter((r) => r.categoria === c)).forEach((r, i) => filas.push([c, i + 1, r.dorsal, r.equipo, NRC.msAHora(r.salida, off(et), true), NRC.msAHora(r.llegada, off(et), true), r.alcanzados.length, r.puntosWP, r.app ? r.app.puntos : '', r.penalizaciones.reduce((s, p) => s + p.puntos, 0), r.correcciones.map((c) => c.texto + ' (' + c.motivo + ')').join(' | '), r.total, r.nula ? r.motivoNula : '', ESTADO[r.estado][0], r.anomalias.join(' | ')]));
+    bajar('clasificacion-' + et.id + '.csv', csv(filas), 'text/csv');
+  }
+});
+
+/* =================== GENERAL =================== */
+function datosGeneral() {
+  const etapas = comp.etapas.filter((e) => e.estado === 'definitiva' || (ui.incluirProv && e.estado === 'publicada' && tracksDe(e).length));
+  const resPor = Object.fromEntries(etapas.map((e) => [e.id, resultadosEtapa(e)]));
+  let equipos = comp.equipos;
+  if (!equipos.length) { const m = {}; for (const l of Object.values(resPor)) for (const r of l) m[r.dorsal] = { dorsal: r.dorsal, equipo: r.equipo, categoria: r.categoria }; equipos = Object.values(m); }
+  return { etapas, gen: NRC.clasificacionGeneral(etapas, equipos, resPor, comp.config) };
+}
+function vGeneral() {
+  const s = $('general');
+  const { etapas, gen } = datosGeneral();
+  const prov = etapas.filter((e) => e.estado !== 'definitiva');
+  let html = '<div class="card"><h2>Clasificación general</h2><p class="sub">Suma de las etapas por categoría. Desempate: mejores puestos de etapa y, después, más ' + gen.tipos.join(', después más ') + '.</p>' +
+    '<div class="bar top"><label style="display:flex;gap:6px;align-items:center;margin:0;color:var(--ink)"><input type="checkbox" id="incProv"' + (ui.incluirProv ? ' checked' : '') + '> Incluir etapas con resultados provisionales</label>' +
+    '<button class="btn" data-acc="csv-gen">Exportar CSV</button></div>' +
+    (prov.length ? '<div class="warn">Incluye resultados provisionales de: ' + prov.map((e) => esc(e.nombre)).join(', ') + '.</div>' : '') +
+    (!etapas.length ? '<div class="empty">Todavía no hay etapas con resultados.</div>' : '');
+  for (const [cat, filas] of Object.entries(gen.categorias)) {
+    html += '<h3 class="cat">' + esc(cat) + '</h3><div class="scroll"><table><thead><tr><th class="num">Pos.</th><th>Dorsal</th><th>Equipo</th>' +
+      etapas.map((e, i) => '<th class="num" title="' + esc(e.nombre) + '">E' + (comp.etapas.indexOf(e) + 1) + (e.estado !== 'definitiva' ? '*' : '') + '</th>').join('') + '<th class="num">Total</th></tr></thead><tbody>' +
+      filas.map((f) => '<tr><td class="num">' + (f.excluido ? '—' : f.pos) + '</td><td><b>' + esc(f.dorsal) + '</b></td><td>' + esc(f.equipo) + (f.excluido ? ' <span class="pill st-nula">excluido</span>' : '') + (f.desempate ? ' <span class="muted" title="Empate a puntos resuelto por desempate">(desempate)</span>' : '') + '</td>' +
+        etapas.map((e) => { const p = f.porEtapa[e.id]; return '<td class="num">' + (p.sinTrack ? '<span class="muted">sin track</span>' : p.total + (p.nula ? ' <span class="bad">·NP</span>' : '')) + '<span class="pos">' + (p.sinTrack ? '' : p.pos + 'º') + '</span></td>'; }).join('') +
+        '<td class="num"><b>' + f.total + '</b></td></tr>').join('') + '</tbody></table></div>';
+  }
+  html += (etapas.length ? '<p class="muted" style="font-size:13px">* Etapa con resultados provisionales · NP: la etapa no puntúa · el número pequeño es el puesto en la etapa.</p>' : '') + '</div>';
+  s.innerHTML = html;
+  $('incProv').onchange = () => { ui.incluirProv = $('incProv').checked; vGeneral(); };
+}
+$('general').addEventListener('click', (e) => {
+  if (e.target.dataset.acc !== 'csv-gen') return;
+  const { etapas, gen } = datosGeneral();
+  const filas = [['Categoria', 'Posicion', 'Dorsal', 'Equipo'].concat(etapas.map((e) => e.nombre + (e.estado !== 'definitiva' ? ' (provisional)' : ''))).concat(['Total', 'Excluido'])];
+  for (const [cat, l] of Object.entries(gen.categorias)) for (const f of l) filas.push([cat, f.excluido ? '' : f.pos, f.dorsal, f.equipo].concat(etapas.map((e) => f.porEtapa[e.id].sinTrack ? 'sin track' : f.porEtapa[e.id].total)).concat([f.total, f.excluido ? 'si' : '']));
+  bajar('general-' + slug(comp.nombre) + '.csv', csv(filas), 'text/csv');
+});
+
+/* =================== CONFIGURACIÓN =================== */
+const TIPOS_PEN = { por_minuto: 'Puntos por minuto', fijo: 'Puntos fijos (por vez)', porcentaje: '% de los puntos de la etapa', nula: 'La etapa no puntúa', descalificacion: 'Descalificación de etapa + puntos', exclusion: 'Exclusión de la prueba' };
+const PEN_BASE = NRC.CONFIG_POR_DEFECTO.penalizaciones.map((p) => p.id);
+function vConfig() {
+  const cfg = comp.config; const cats = cfg.categorias; const a = cfg.anomalias;
+  const pub = comp.etapas.filter((e) => e.estado !== 'borrador').length;
+  $('config').innerHTML =
+    '<div class="card"><h2>Configuración de ' + esc(comp.nombre) + '</h2><p class="sub">Se aplica a las etapas en borrador y a las que publiques a partir de ahora.' + (pub ? ' Las ' + pub + ' etapas ya publicadas conservan la configuración que tenían al publicarse; desde cada una puedes aplicar esta si lo necesitas.' : '') + '</p>' +
+    '<div class="grid"><div><label>Categorías (separadas por comas)</label><input id="cCats" value="' + esc(cats.join(', ')) + '"></div>' +
+    '<div><label>Precisión GPS máxima para validar (m)</label><input type="number" id="cPrec" value="' + cfg.precisionMax + '"></div>' +
+    '<div><label>Radio salida (m)</label><input type="number" id="cRS" value="' + cfg.radios.SALIDA + '"></div><div><label>Radio meta (m)</label><input type="number" id="cRM" value="' + cfg.radios.META + '"></div><div><label>Radio CP (m)</label><input type="number" id="cRC" value="' + cfg.radios.CP + '"></div></div>' +
+    '<h3 class="cat">Primer dorsal de cada categoría</h3><div class="grid">' + cats.map((c) => '<div><label>' + esc(c) + '</label><input type="number" data-dorsal="' + esc(c) + '" value="' + esc((cfg.dorsales || {})[c] ?? '') + '"></div>').join('') + '</div></div>' +
+    '<div class="card"><h2>Tipos de waypoint</h2><p class="sub">Puntos y radio de validación de cada tipo, por categoría. En la general, los empates se deshacen contando primero los WP del último tipo de esta lista.</p><div class="scroll"><table id="tTipos"><thead><tr><th>Código</th><th>Nombre</th><th>Color</th>' +
+    cats.map((c) => '<th class="num">Puntos ' + esc(c) + '</th>').join('') + cats.map((c) => '<th class="num">Radio ' + esc(c) + ' (m)</th>').join('') + '<th></th></tr></thead><tbody>' +
+    cfg.tiposWP.map((t, i) => '<tr><td><input data-t="' + i + '" data-f="id" value="' + esc(t.id) + '" style="width:90px"></td><td><input data-t="' + i + '" data-f="nombre" value="' + esc(t.nombre) + '"></td>' +
+      '<td><input type="color" data-t="' + i + '" data-f="color" value="' + esc(t.color || '#1f6feb') + '"></td>' +
+      cats.map((c) => '<td class="num"><input type="number" data-t="' + i + '" data-f="puntos" data-c="' + esc(c) + '" value="' + esc(t.puntos[c] ?? '') + '"></td>').join('') +
+      cats.map((c) => '<td class="num"><input type="number" data-t="' + i + '" data-f="radio" data-c="' + esc(c) + '" value="' + esc((t.radio || {})[c] ?? '') + '"></td>').join('') +
+      '<td><button class="btn small danger" data-deltipo="' + i + '">Quitar</button></td></tr>').join('') + '</tbody></table></div><div class="bar"><button class="btn small" data-acc="add-tipo">Añadir tipo</button></div></div>' +
+    '<div class="card"><h2>Penalizaciones</h2><p class="sub">Las automáticas las calcula el sistema con el track. Las manuales se añaden a cada equipo en los resultados de la etapa.</p><div class="scroll"><table id="tPen"><thead><tr><th>Penalización</th><th>Cálculo</th><th class="num">Valor</th><th class="num">Máximo</th><th class="num">Límite (min)</th><th>Origen</th><th></th></tr></thead><tbody>' +
+    cfg.penalizaciones.map((p, i) => {
+      const base = PEN_BASE.includes(p.id); const conLim = p.id === 'meta_retraso' || p.id === 'cp_retraso'; const sinV = p.tipo === 'nula' || p.tipo === 'exclusion';
+      return '<tr><td><input data-p="' + i + '" data-f="nombre" value="' + esc(p.nombre) + '"></td><td><select data-p="' + i + '" data-f="tipo"' + (base && p.auto ? ' disabled' : '') + '>' + Object.entries(TIPOS_PEN).map(([k, v]) => '<option value="' + k + '"' + (k === p.tipo ? ' selected' : '') + '>' + v + '</option>').join('') + '</select></td>' +
+        '<td class="num">' + (sinV ? '<span class="muted">—</span>' : '<input type="number" data-p="' + i + '" data-f="valor" value="' + esc(p.valor ?? '') + '">') + '</td>' +
+        '<td class="num">' + (sinV ? '<span class="muted">—</span>' : '<input type="number" data-p="' + i + '" data-f="max" value="' + esc(p.max ?? '') + '" placeholder="sin máx.">') + '</td>' +
+        '<td class="num">' + (conLim ? '<input type="number" data-p="' + i + '" data-f="limiteMin" value="' + esc(p.limiteMin ?? '') + '" placeholder="—">' : '') + '</td>' +
+        '<td>' + (p.auto ? '<span class="pill st-val">Automática</span>' : '<span class="pill st-prov">Manual</span>') + '</td><td>' + (base ? '' : '<button class="btn small danger" data-delpen="' + i + '">Quitar</button>') + '</td></tr>';
+    }).join('') + '</tbody></table></div><div class="bar"><button class="btn small" data-acc="add-pen">Añadir penalización manual</button></div></div>' +
+    '<div class="card"><h2>Detección de anomalías</h2><div class="grid">' +
+    [['velocidadMaxKmh', 'Velocidad imposible (km/h)'], ['huecoMin', 'Hueco sin señal (min)'], ['huecoKm', '… con desplazamiento de (km)'], ['precisionMalaPct', '% máximo de puntos imprecisos'], ['minPuntos', 'Mínimo de puntos por track']].map(([k, t]) => '<div><label>' + t + '</label><input type="number" data-an="' + k + '" value="' + esc(a[k]) + '"></div>').join('') + '</div></div>' +
+    '<div class="bar"><button class="btn" data-acc="exp-cfg">Exportar configuración</button><button class="btn" data-acc="imp-cfg">Importar configuración</button><button class="btn danger" data-acc="reset-cfg">Restaurar valores por defecto</button></div>';
+}
+$('config').addEventListener('change', (e) => {
+  const el = e.target; const cfg = comp.config; const v = el.value; const num = v === '' ? null : Number(v);
+  if (el.dataset.t != null) { const t = cfg.tiposWP[+el.dataset.t]; if (el.dataset.f === 'puntos' || el.dataset.f === 'radio') { t[el.dataset.f] = t[el.dataset.f] || {}; t[el.dataset.f][el.dataset.c] = num; } else t[el.dataset.f] = el.dataset.f === 'id' ? v.trim().toUpperCase() : v; }
+  else if (el.dataset.p != null) { const p = cfg.penalizaciones[+el.dataset.p]; p[el.dataset.f] = ['valor', 'max', 'limiteMin'].includes(el.dataset.f) ? num : v; if (el.dataset.f === 'tipo') vConfig(); }
+  else if (el.dataset.an) cfg.anomalias[el.dataset.an] = num;
+  else if (el.dataset.dorsal) { cfg.dorsales = cfg.dorsales || {}; cfg.dorsales[el.dataset.dorsal] = num; }
+  else if (el.id === 'cCats') { const c = v.split(',').map((s) => s.trim()).filter(Boolean); if (c.length) { cfg.categorias = c; vConfig(); } }
+  else if (el.id === 'cPrec') cfg.precisionMax = num || 50;
+  else if (el.id === 'cRS' || el.id === 'cRM' || el.id === 'cRC') cfg.radios = { SALIDA: +$('cRS').value || 200, META: +$('cRM').value || 200, CP: +$('cRC').value || 150 };
+  guardar(); aviso('Configuración guardada');
+});
+$('config').addEventListener('click', async (e) => {
+  const d = e.target.dataset; const cfg = comp.config;
+  if (d.deltipo != null) { cfg.tiposWP.splice(+d.deltipo, 1); guardar(); vConfig(); }
+  if (d.delpen != null) { cfg.penalizaciones.splice(+d.delpen, 1); guardar(); vConfig(); }
+  if (d.acc === 'add-tipo') { const z = {}, r = {}; cfg.categorias.forEach((c) => { z[c] = 0; r[c] = 100; }); cfg.tiposWP.push({ id: 'WPX', nombre: 'Nuevo tipo', color: '#0f766e', puntos: z, radio: r }); guardar(); vConfig(); }
+  if (d.acc === 'add-pen') { cfg.penalizaciones.push({ id: 'manual_' + Date.now().toString(36), nombre: 'Nueva penalización', tipo: 'fijo', valor: 0, max: null, auto: false }); guardar(); vConfig(); }
+  if (d.acc === 'exp-cfg') bajar('config-' + slug(comp.nombre) + '.json', JSON.stringify(cfg, null, 2), 'application/json');
+  if (d.acc === 'imp-cfg') { const [f] = await elegirArchivos('.json'); if (!f) return; try { const c = JSON.parse(await f.text()); const nc = c.config || c; if (!nc.tiposWP || !nc.penalizaciones) throw 0; comp.config = nc; guardar(); vConfig(); aviso('Configuración importada'); } catch (er) { aviso('Archivo de configuración no válido'); } }
+  if (d.acc === 'reset-cfg') { if (!confirmar('reset', 'Se restaurarán los valores por defecto.')) return; const nombre = cfg.edicion; comp.config = NRC.clonar(NRC.CONFIG_POR_DEFECTO); comp.config.edicion = nombre; guardar(); vConfig(); }
+});
+
+/* =================== Competición de prueba =================== */
+async function cargarDemo() {
+  try {
+    const e1 = await (await fetch('demo-etapa-demo.json')).json();
+    const e2 = await (await fetch('demo-etapa-demo-2.json')).json();
+    const c = nuevaComp('Competición de prueba', e1.config);
+    for (const e of [e1, e2]) { const cfg = e.config; delete e.config; c.etapas.push(Object.assign(e, { estado: 'publicada', config: NRC.clonar(cfg), publicada: new Date().toISOString() })); }
+    comp = c; tracks = {};
+    importarEquipos(await leerTabla(new File([await (await fetch('demo-equipos-demo.csv')).text()], 'equipos.csv')));
+    guardar();
+    for (const d of ['101', '201', '202', '301']) {
+      await anadirTrack(e1, await (await fetch('demo-track-' + d + '.gpx')).text(), 'track-' + d + '.gpx');
+      await anadirTrack(e2, await (await fetch('demo-track-e2-' + d + '.gpx')).text(), 'track-e2-' + d + '.gpx');
+    }
+    Object.assign(ui, { tab: 'resumen', etapa: null, sel: null }); render();
+    aviso('Competición de prueba cargada: 5 equipos, 2 etapas y 8 tracks');
+  } catch (er) { console.error(er); aviso('No se pudieron cargar los datos de prueba'); }
+}
+
+/* =================== Arranque =================== */
+(async function inicio() {
+  if (!lista.length) { comp = migrar() || nuevaComp('VI Nomad Raid Challenge 2027'); guardar(); }
+  const actual = store.get('actual', null);
+  await abrirComp(lista.some((c) => c.id === actual) ? actual : lista[0].id);
+})();
+</script>
+</body>
+</html>

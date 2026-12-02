@@ -1,0 +1,791 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#14110f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Nomad Raid · Participante</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="maplibre-gl.css">
+<style>
+  :root {
+    --bg: #14110f; --panel: #ffffff; --ink: #14110f; --muted: #5b524b; --line: #d9d2c9;
+    --accent: #e8590c; --ok: #15803d; --bad: #c81e1e; --warn: #b45309; --sand: #f4ede4;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overscroll-behavior: none; }
+  body { display: flex; flex-direction: column; }
+  #stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; background: var(--bg);
+    padding-top: env(safe-area-inset-top); }
+  .stat { background: var(--bg); color: #fff; padding: 8px 6px 10px; text-align: center; }
+  .stat small { display: block; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: #c9beb2; }
+  .stat b { display: block; font-size: 22px; font-variant-numeric: tabular-nums; line-height: 1.15; margin-top: 2px; }
+  .stat b { white-space: nowrap; }
+  #sGps.bad { font-size: 17px; line-height: 27px; }
+  .stat b span { font-size: 13px; font-weight: 600; margin-left: 2px; }
+  .stat b.ok { color: #4ade80; } .stat b.bad { color: #f87171; } .stat b.warn { color: #fbbf24; }
+  #mapWrap { flex: 1; position: relative; overflow: hidden; background: var(--sand); touch-action: none; }
+  #map { position: absolute; inset: 0; background: #e9e4da; }
+  .maplibregl-ctrl-attrib, .maplibregl-ctrl-logo { display: none !important; }
+  .ori-btn { position: absolute; top: 10px; right: 10px; z-index: 900; display: flex; align-items: center; gap: 8px; background: #fff; color: var(--ink);
+    border: 2px solid rgba(0,0,0,.25); border-radius: 12px; min-height: 48px; padding: 0 12px 0 8px; font-size: 15px; font-weight: 800; box-shadow: 0 1px 5px rgba(0,0,0,.3); }
+  .aguja { width: 32px; height: 32px; border-radius: 50%; border: 2px solid #d9d2c9; position: relative; transition: transform .6s ease; }
+  .aguja::before { content: ''; position: absolute; left: 50%; top: 2px; margin-left: -6px; border: 6px solid transparent; border-bottom: 11px solid #c81e1e; border-top: 0; }
+  .aguja::after { content: 'N'; position: absolute; left: 0; right: 0; bottom: 1px; text-align: center; font-size: 11px; font-weight: 900; color: #c81e1e; }
+  .atrib { position: absolute; left: 6px; bottom: 4px; z-index: 900; font-size: 11px; color: #333; background: rgba(255,255,255,.75); padding: 1px 5px; border-radius: 4px; pointer-events: none; }
+  #bCenter.suelto { background: var(--accent); animation: latido 1.6s ease-in-out infinite; }
+  @keyframes latido { 50% { box-shadow: 0 0 0 6px rgba(232,89,12,.35); } }
+  footer { display: grid; grid-template-columns: 1fr 1fr 1.6fr 1fr; gap: 8px; padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
+    background: var(--bg); }
+  button { font: inherit; border: 0; border-radius: 12px; min-height: 56px; font-weight: 700; font-size: 16px;
+    background: #2a2420; color: #fff; padding: 0 12px; cursor: pointer; }
+  button:active { transform: scale(.98); }
+  button.primary { background: var(--accent); color: #fff; font-size: 18px; }
+  button.danger { background: var(--bad); }
+  button.light { background: var(--sand); color: var(--ink); border: 1px solid var(--line); }
+  button:disabled { opacity: .45; }
+  .sheet { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: none; z-index: 1000; }
+  .sheet.open { display: block; }
+  .sheet .card { position: absolute; left: 0; right: 0; bottom: 0; max-height: 88vh; overflow: auto; background: var(--panel);
+    border-radius: 18px 18px 0 0; padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); }
+  .card h2 { margin: 0 0 12px; font-size: 22px; display: flex; justify-content: space-between; align-items: center; }
+  .card h3 { margin: 20px 0 8px; font-size: 15px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+  .close { min-height: 44px; min-width: 44px; background: var(--sand); color: var(--ink); font-size: 22px; padding: 0; }
+  label { display: block; font-size: 14px; color: var(--muted); margin: 10px 0 4px; }
+  input, select { width: 100%; font: inherit; font-size: 18px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+  .note { font-size: 14px; color: var(--muted); line-height: 1.4; margin: 8px 0; }
+  .pill { display: inline-block; padding: 2px 8px; border-radius: 99px; font-size: 13px; font-weight: 700; color: #fff; }
+  .wlist { list-style: none; margin: 0; padding: 0; }
+  .wlist li { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; padding: 12px 4px; border-bottom: 1px solid var(--line); }
+  .wlist li.done { background: #ecfdf3; }
+  .wlist .n { font-weight: 800; font-size: 17px; }
+  .wlist .s { font-size: 13px; color: var(--muted); }
+  .wlist .pts { font-weight: 800; font-size: 18px; text-align: right; }
+  .arrow { display: inline-block; font-size: 18px; }
+  .big { font-size: 34px; font-weight: 800; }
+  .summary { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 8px 0 16px; }
+  .summary div { background: var(--sand); border-radius: 12px; padding: 12px; }
+  .summary small { display: block; color: var(--muted); font-size: 13px; }
+  #toast { position: fixed; left: 12px; right: 12px; top: calc(80px + env(safe-area-inset-top)); z-index: 1100; display: none;
+    background: var(--ok); color: #fff; border-radius: 14px; padding: 16px; font-size: 20px; font-weight: 800; text-align: center;
+    box-shadow: 0 8px 24px rgba(0,0,0,.3); }
+  #toast.bad { background: var(--bad); }
+  #banner { display: none; background: #fbbf24; color: #111; font-weight: 700; text-align: center; padding: 6px; font-size: 14px; }
+  .wpm::after { content: ''; position: absolute; left: 50%; bottom: -11px; margin-left: -7px; border: 7px solid transparent; border-top-color: var(--c); }
+  .wpm.done::after { border-top-color: var(--ok); }
+  .wpm { position: relative; background: #fff; border: 3px solid var(--c); color: var(--ink); border-radius: 10px;
+    padding: 2px 6px; font-size: 12px; font-weight: 800; white-space: nowrap; text-align: center; line-height: 1.15;
+    box-shadow: 0 1px 4px rgba(0,0,0,.35); }
+  .wpm b { display: block; font-size: 14px; color: var(--c); }
+  .wpm.done { background: var(--ok); border-color: var(--ok); color: #fff; }
+  .wpm.done b { color: #fff; }
+  .me { width: 22px; height: 22px; border-radius: 50%; background: #2563eb; border: 4px solid #fff; box-shadow: 0 0 0 2px #2563eb, 0 2px 6px rgba(0,0,0,.4); position: relative; }
+  .me.rumbo::after { content: ''; position: absolute; left: 50%; top: -19px; margin-left: -8px; border: 8px solid transparent; border-bottom: 12px solid #2563eb; border-top: 0; }
+  .me.sim.rumbo::after { border-bottom-color: #a21caf; }
+  .me.sim { background: #a21caf; box-shadow: 0 0 0 2px #a21caf; }
+  .progress { height: 10px; background: var(--sand); border-radius: 99px; overflow: hidden; margin-top: 8px; }
+  .progress i { display: block; height: 100%; width: 0; background: var(--accent); }
+  .switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; }
+  .switch input { width: 28px; height: 28px; }
+</style>
+</head>
+<body>
+<div id="banner">MODO SIMULACIÓN · toca el mapa para moverte</div>
+<header id="stats">
+  <div class="stat"><small>Puntos</small><b id="sPts">0</b></div>
+  <div class="stat"><small>Restante</small><b id="sTime">—</b></div>
+  <div class="stat"><small>A meta</small><b id="sMeta">—</b></div>
+  <div class="stat"><small>GPS</small><b id="sGps">—</b></div>
+</header>
+<div id="mapWrap"><div id="map"></div>
+  <button id="bOri" class="ori-btn" type="button" aria-label="Orientación del mapa"><span id="aguja" class="aguja"></span><span id="oriTxt">Norte arriba</span></button>
+  <div class="atrib">© OpenStreetMap · Copernicus DEM</div>
+</div>
+<footer>
+  <button id="bCenter" aria-label="Centrar en mi posición">◎</button>
+  <button id="bCarne">Carné</button>
+  <button id="bMain" class="primary">Iniciar etapa</button>
+  <button id="bMenu" aria-label="Menú">☰</button>
+</footer>
+<div id="toast"></div>
+
+<!-- Menú -->
+<div class="sheet" id="shMenu"><div class="card">
+  <h2>Ajustes <button class="close" data-close>×</button></h2>
+  <h3>Equipo</h3>
+  <label for="iDorsal">Dorsal</label><input id="iDorsal" inputmode="numeric" placeholder="Ej. 201">
+  <label for="iEquipo">Nombre del equipo</label><input id="iEquipo" placeholder="Ej. Arena Team">
+  <label for="iCat">Categoría</label><select id="iCat"></select>
+  <h3>Etapa</h3>
+  <p class="note" id="etapaInfo">Ninguna etapa cargada.</p>
+  <div class="row">
+    <button class="light" id="bLoadFile">Cargar etapa</button>
+    <button class="light" id="bLoadDemo">Etapa de prueba</button>
+  </div>
+  <input type="file" id="fEtapa" accept=".json,application/json,.gpx" hidden>
+  <h3>Mapa sin cobertura</h3>
+  <p class="note">Descarga con wifi, antes de salir, el mapa de la zona de la etapa (sus puntos y 3 km alrededor) con todo el detalle: pistas, curvas de nivel y relieve.</p>
+  <p class="note" id="mapaEstado"></p>
+  <button class="light" id="bTiles" style="width:100%">Descargar mapa de la etapa</button>
+  <div class="progress"><i id="tilesBar"></i></div>
+  <p class="note" id="tilesInfo"></p>
+  <button class="light" id="bBorrarMapas" style="width:100%;margin-top:6px">Borrar mapas de otras etapas</button>
+  <h3>Pruebas</h3>
+  <div class="switch"><span>Modo simulación (mover la posición tocando el mapa)</span><input type="checkbox" id="iSim"></div>
+  <h3>Datos</h3>
+  <button class="danger" id="bReset" style="width:100%">Borrar el recorrido de esta etapa</button>
+  <p class="note">La app debe ir abierta en pantalla durante toda la etapa, con el móvil en el soporte y conectado a la corriente.</p>
+</div></div>
+
+<!-- Carné de ruta digital -->
+<div class="sheet" id="shCarne"><div class="card">
+  <h2>Carné de ruta <button class="close" data-close>×</button></h2>
+  <p class="note" id="carneInfo"></p>
+  <ul class="wlist" id="wlist"></ul>
+</div></div>
+
+<!-- Confirmación de finalizar -->
+<div class="sheet" id="shConfirm"><div class="card">
+  <h2 id="cfTitulo">¿Finalizar la etapa?</h2>
+  <p class="note" id="cfTexto" style="font-size:17px;color:var(--ink)"></p>
+  <button class="primary" id="cfSeguir" style="width:100%;margin-top:8px">Seguir en la etapa</button>
+  <button class="danger" id="cfFin" style="width:100%;margin-top:10px">Finalizar igualmente</button>
+</div></div>
+
+<!-- Fin de etapa -->
+<div class="sheet" id="shFin"><div class="card">
+  <h2>Fin de etapa <button class="close" data-close>×</button></h2>
+  <div class="summary" id="finResumen"></div>
+  <button class="primary" id="bShare" style="width:100%">Enviar track a la organización</button>
+  <div class="row">
+    <button class="light" id="bDownload">Descargar GPX</button>
+    <button class="light" id="bResume">Reanudar etapa</button>
+  </div>
+  <p class="note">Los puntos son provisionales. La organización los valida con el track y publica la clasificación.</p>
+</div></div>
+
+<script src="maplibre-gl.js"></script>
+<script src="pmtiles.js"></script>
+<script src="mapa-etapa.js"></script>
+<script src="estilo-mapa.js"></script>
+<script src="core.js"></script>
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('nrc_' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('nrc_' + k, JSON.stringify(v)); } catch (e) {} },
+};
+
+/* ---------- Puntos del recorrido en IndexedDB ---------- */
+const db = {
+  _p: null,
+  open() {
+    if (!this._p) this._p = new Promise((res, rej) => {
+      const r = indexedDB.open('nrc', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('puntos', { keyPath: 'k', autoIncrement: true }).createIndex('etapa', 'etapa');
+      r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+    });
+    return this._p;
+  },
+  async add(p) { const d = await this.open(); return new Promise((res, rej) => { const tx = d.transaction('puntos', 'readwrite'); tx.objectStore('puntos').add(p); tx.oncomplete = res; tx.onerror = () => rej(tx.error); }); },
+  async all(etapa) { const d = await this.open(); return new Promise((res, rej) => { const q = d.transaction('puntos').objectStore('puntos').index('etapa').getAll(etapa); q.onsuccess = () => res(q.result.sort((a, b) => a.k - b.k)); q.onerror = () => rej(q.error); }); },
+  async clear(etapa) { const pts = await this.all(etapa); const d = await this.open(); return new Promise((res) => { const tx = d.transaction('puntos', 'readwrite'); const s = tx.objectStore('puntos'); pts.forEach((p) => s.delete(p.k)); tx.oncomplete = res; }); },
+};
+
+/* ---------- Estado ---------- */
+const st = {
+  perfil: store.get('perfil', { dorsal: '', equipo: '', categoria: '' }),
+  etapa: store.get('etapa', null),
+  sesion: null, pos: null, sim: store.get('sim', false), follow: true,
+  ultimo: null, cola: Promise.resolve(), wake: null, nPuntos: 0,
+};
+const cfg = () => (st.etapa && st.etapa.config) || NRC.CONFIG_POR_DEFECTO;
+const cat = () => st.perfil.categoria;
+function cargarSesion() {
+  st.sesion = st.etapa ? store.get('sesion_' + st.etapa.id, null) : null;
+  if (!st.sesion && st.etapa) st.sesion = { etapaId: st.etapa.id, activa: false, inicio: null, fin: null, huella: '', alcanzados: {}, simulado: false };
+}
+const guardarSesion = () => st.etapa && store.set('sesion_' + st.etapa.id, st.sesion);
+
+/* ---------- Mapa vectorial propio (MapLibre + PMTiles) ----------
+   Con cobertura se lee el mapa base del servidor. Si la etapa tiene su mapa descargado, se usa ese archivo
+   local, que funciona sin cobertura y con todo el zoom (las líneas se redibujan nítidas a cualquier escala). */
+const MAPA_POR_DEFECTO = { vector: 'mapa-gran-canaria.pmtiles', relieve: 'mapa-gran-canaria-relieve.pmtiles' };
+const urlAbs = (u) => new URL(u, location.href).href;
+const mapaCfg = () => Object.assign({}, MAPA_POR_DEFECTO, (st.etapa && st.etapa.config && st.etapa.config.mapa) || {});
+const GLIFOS = location.href.split(/[?#]/)[0].replace(/[^/]*$/, '') + 'glifos-{fontstack}-{range}.pbf';
+const protocolo = new pmtiles.Protocol();
+maplibregl.addProtocol('pmtiles', protocolo.tile);
+const map = new maplibregl.Map({
+  container: 'map', style: EstiloMapa.estilo({}), center: [-6.5, 31.6], zoom: 5, minZoom: 4, maxZoom: 18,
+  attributionControl: false, dragRotate: false, pitchWithRotate: false, touchPitch: false, keyboard: false,
+});
+// El zoom con dos dedos o rueda se hace sobre el centro para no perder el seguimiento; el giro solo lo pone la app
+map.touchZoomRotate.disableRotation();
+map.touchZoomRotate.enable({ around: 'center' });
+map.scrollZoom.enable({ around: 'center' });
+let origenMapa = '';
+async function cargarMapaBase() {
+  let vector = null, relieve = null, origen = 'ninguno';
+  const local = st.etapa ? await mapaLocal(st.etapa.id) : null;
+  if (local) {
+    for (const [tipo, blob] of Object.entries(local)) {
+      const p = new pmtiles.PMTiles(new pmtiles.FileSource(new File([blob], 'etapa-' + st.etapa.id + '-' + tipo + '.pmtiles')));
+      protocolo.add(p);
+      if (tipo === 'vector') vector = 'pmtiles://' + p.source.getKey(); else relieve = 'pmtiles://' + p.source.getKey();
+    }
+    origen = 'local:' + st.etapa.id;
+  } else if (navigator.onLine) {
+    vector = 'pmtiles://' + urlAbs(mapaCfg().vector);
+    relieve = mapaCfg().relieve ? 'pmtiles://' + urlAbs(mapaCfg().relieve) : null;
+    origen = 'remoto:' + vector;
+  }
+  if (origen === origenMapa) return;
+  origenMapa = origen;
+  map.setStyle(EstiloMapa.estilo({ vector, relieve, glifos: GLIFOS }));
+}
+window.addEventListener('online', () => cargarMapaBase());
+// Capas propias (zonas de los WP, track, precisión): se vuelven a añadir cada vez que cambia el estilo
+const vacio = { type: 'FeatureCollection', features: [] };
+const datosPropios = { wp: vacio, track: vacio, precision: vacio };
+map.on('style.load', () => {
+  map.addSource('nrc-wp', { type: 'geojson', data: datosPropios.wp });
+  map.addSource('nrc-track', { type: 'geojson', data: datosPropios.track });
+  map.addSource('nrc-precision', { type: 'geojson', data: datosPropios.precision });
+  map.addLayer({ id: 'nrc-wp-zona', type: 'fill', source: 'nrc-wp', paint: { 'fill-color': ['get', 'color'], 'fill-opacity': 0.1 } });
+  map.addLayer({ id: 'nrc-wp-borde', type: 'line', source: 'nrc-wp', paint: { 'line-color': ['get', 'color'], 'line-width': 1.5 } });
+  map.addLayer({ id: 'nrc-track', type: 'line', source: 'nrc-track', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#2563eb', 'line-width': 4, 'line-opacity': 0.8 } });
+  map.addLayer({ id: 'nrc-precision', type: 'fill', source: 'nrc-precision', paint: { 'fill-color': '#2563eb', 'fill-opacity': 0.1 } });
+});
+function ponerDatos(id, datos) { datosPropios[id] = datos; const src = map.getSource('nrc-' + id); if (src) src.setData(datos); }
+function circulo(lat, lon, r, n = 48) {
+  const out = []; const dLat = r / 111320, dLon = r / (111320 * Math.cos((lat * Math.PI) / 180));
+  for (let i = 0; i <= n; i++) { const a = (i / n) * 2 * Math.PI; out.push([lon + dLon * Math.cos(a), lat + dLat * Math.sin(a)]); }
+  return out;
+}
+// Track grabado
+let trackCoords = []; let trackPendiente = false;
+function ponerTrack(pts) { trackCoords = pts.map((p) => [p.lon, p.lat]); dibujarTrack(); }
+function anadirAlTrack(p) { trackCoords.push([p.lon, p.lat]); if (!trackPendiente) { trackPendiente = true; requestAnimationFrame(dibujarTrack); } }
+function dibujarTrack() { trackPendiente = false; ponerDatos('track', trackCoords.length > 1 ? { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: trackCoords } } : vacio); }
+
+// Si el equipo mueve el mapa, se queda donde lo deja hasta que pulse Centrar
+function seguir(v) { st.follow = v; $('bCenter').classList.toggle('suelto', !v); if (v && st.pos) centrarEn(st.pos); }
+map.on('dragstart', () => seguir(false));
+map.on('click', (e) => { if (st.sim) posicion({ lat: e.lngLat.lat, lon: e.lngLat.lng, acc: 5, t: Date.now(), sim: true }); });
+function rumboMapa() { return ori.modo === 'marcha' && ori.rumbo != null ? ori.rumbo : 0; }
+function centrarEn(p, zoom) {
+  map.easeTo({ center: [p.lon, p.lat], bearing: rumboMapa(), zoom: zoom != null ? zoom : map.getZoom(), duration: 400 });
+}
+
+/* ---------- Orientación: norte arriba o dirección de marcha arriba ----------
+   El rumbo sale del propio GPS (no se usa la brújula del móvil): con la marcha arriba, el mapa gira con ese rumbo.
+   Las etiquetas de los WP siempre se leen derechas. */
+const ori = { modo: store.get('orientacion', 'norte') === 'marcha' ? 'marcha' : 'norte', rumbo: null, ref: null };
+map.on('rotate', () => { $('aguja').style.transform = 'rotate(' + -map.getBearing() + 'deg)'; });
+function actualizarRumbo(p) {
+  let r = null;
+  if (p.heading != null && isFinite(p.heading) && p.speed != null && p.speed > 1) r = p.heading;
+  else if (ori.ref && NRC.dist(ori.ref, p) >= 10) r = NRC.bearing(ori.ref, p);
+  if (r == null) { if (!ori.ref) ori.ref = p; return; }
+  ori.ref = p; ori.rumbo = r;
+  if (marcaYo) { marcaYo.setRotation(r); marcaYo.getElement().firstChild.classList.add('rumbo'); }
+}
+function ponerOrientacion(m) {
+  ori.modo = m; store.set('orientacion', m);
+  $('oriTxt').textContent = m === 'marcha' ? 'Marcha arriba' : 'Norte arriba';
+  if (st.follow && st.pos) centrarEn(st.pos); else map.easeTo({ bearing: rumboMapa(), duration: 400 });
+}
+$('bOri').onclick = () => { ponerOrientacion(ori.modo === 'norte' ? 'marcha' : 'norte'); aviso(ori.modo === 'marcha' ? 'Dirección de marcha arriba' + (ori.rumbo == null ? ' (el mapa girará al empezar a moverte)' : '') : 'Norte arriba'); };
+
+function wpsVisibles() { return st.etapa ? st.etapa.puntos.filter((w) => NRC.aplica(w, cat())) : []; }
+
+let marcasWP = [];
+function pintarWP() {
+  marcasWP.forEach((m) => m.remove()); marcasWP = [];
+  const c = cfg(); const zonas = [];
+  for (const w of wpsVisibles()) {
+    const hecho = st.sesion && st.sesion.alcanzados[w.id];
+    const color = hecho ? '#15803d' : NRC.colorWP(c, w);
+    const val = NRC.esPuntuable(c, w) ? NRC.puntosWP(c, w, cat()) : (w.tipo === 'CP' ? 'CP' : w.tipo === 'SALIDA' ? 'S' : 'M');
+    zonas.push({ type: 'Feature', properties: { color }, geometry: { type: 'Polygon', coordinates: [circulo(w.lat, w.lon, NRC.radioWP(c, w, cat()))] } });
+    const el = document.createElement('div');
+    el.innerHTML = '<div class="wpm' + (hecho ? ' done' : '') + '" style="--c:' + NRC.colorWP(c, w) + '">' + (hecho ? '✓ ' : '') + w.nombre + '<b>' + val + '</b></div>';
+    marcasWP.push(new maplibregl.Marker({ element: el, anchor: 'bottom', offset: [0, -12] }).setLngLat([w.lon, w.lat]).addTo(map));
+  }
+  ponerDatos('wp', { type: 'FeatureCollection', features: zonas });
+}
+function encuadrarEtapa(e) {
+  if (!e.puntos.length) return;
+  const lons = e.puntos.map((p) => p.lon), lats = e.puntos.map((p) => p.lat);
+  map.fitBounds([[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]], { padding: 50, maxZoom: 15, duration: 0 });
+}
+
+// Posición del equipo
+let marcaYo = null;
+function moverYo(p) {
+  if (!marcaYo) {
+    const el = document.createElement('div'); el.innerHTML = '<div class="me"></div>';
+    marcaYo = new maplibregl.Marker({ element: el, rotationAlignment: 'map' }).setLngLat([p.lon, p.lat]).addTo(map);
+    map.jumpTo({ center: [p.lon, p.lat], zoom: Math.max(map.getZoom(), 14) });
+  }
+  marcaYo.setLngLat([p.lon, p.lat]);
+  marcaYo.getElement().firstChild.classList.toggle('sim', !!p.sim);
+  ponerDatos('precision', { type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [circulo(p.lat, p.lon, p.acc || 10, 32)] } });
+  actualizarRumbo(p);
+  if (st.follow) centrarEn(p);
+}
+
+/* ---------- Posición ---------- */
+function posicion(p) {
+  if (st.sim && !p.sim) return;
+  // Se trabaja con las coordenadas redondeadas tal como se guardan en el track, para que la app y el panel calculen igual
+  p = Object.assign({}, p, { lat: +p.lat.toFixed(6), lon: +p.lon.toFixed(6) });
+  st.pos = p;
+  moverYo(p);
+  if (st.sesion && st.sesion.activa) {
+    const prev = st.ultimoFix;
+    if (!p.sim && prev && !prev.sim && p.t - prev.t > SIN_GPS_MS && document.visibilityState === 'visible' && !st.sesion.ocultaDesde &&
+        !(st.sesion.interrupciones || []).some((c) => c.hasta >= prev.t)) anotarCorte(prev.t, p.t, 'sin señal GPS');
+    st.ultimoFix = p;
+    registrar(p, validaAlgo(p)); validar(p);
+  }
+  pintarStats();
+}
+
+// ¿Esta posición valida algo (WP, CP, meta) o marca la salida? Entonces se guarda siempre en el track,
+// aunque esté muy cerca de la anterior: si no, la app daría el punto por alcanzado y el panel no lo vería.
+function validaAlgo(p) {
+  const c = cfg();
+  if (p.acc != null && p.acc > c.precisionMax) return false;
+  for (const w of wpsVisibles()) {
+    if (st.sesion.alcanzados[w.id]) continue;
+    if (w.tipo === 'META' && !st.sesion.alcanzados.SALIDA_OK) continue;
+    if (NRC.dist(p, w) <= NRC.radioWP(c, w, cat())) return true;
+  }
+  const s = wpsVisibles().find((w) => w.tipo === 'SALIDA');
+  return !!(s && !st.sesion.alcanzados.SALIDA_OK && NRC.dist(p, s) > NRC.radioWP(c, s, cat()));
+}
+function registrar(p, forzar) {
+  const u = st.ultimo;
+  if (!forzar && u && NRC.dist(u, p) < 10 && p.t - u.t < 10000) return;
+  if (u && p.t <= u.t) return;
+  if (p.acc != null && p.acc > 200) return;
+  st.ultimo = p;
+  const punto = { etapa: st.etapa.id, lat: +p.lat.toFixed(6), lon: +p.lon.toFixed(6), t: Math.round(p.t), acc: p.acc != null ? Math.round(p.acc) : null };
+  if (p.sim) st.sesion.simulado = true;
+  anadirAlTrack(punto);
+  st.cola = st.cola.then(async () => {
+    await db.add(punto);
+    st.sesion.huella = (await NRC.encadenar(st.sesion.huella, punto)) || '';
+    st.nPuntos++;
+    guardarSesion();
+  }).catch((e) => console.error(e));
+}
+
+function validar(p) {
+  const c = cfg();
+  if (p.acc != null && p.acc > c.precisionMax) return;
+  for (const w of wpsVisibles()) {
+    if (st.sesion.alcanzados[w.id]) continue;
+    if (NRC.dist(p, w) > NRC.radioWP(c, w, cat())) continue;
+    if (w.tipo === 'META' && !st.sesion.alcanzados.SALIDA_OK) continue;
+    st.sesion.alcanzados[w.id] = p.t;
+    if (w.tipo === 'SALIDA') { st.sesion.alcanzados.SALIDA_OK = p.t; continue; }
+    guardarSesion(); pintarWP();
+    if (w.tipo === 'META') {
+      st.sesion.activa = false; st.sesion.fin = p.t; guardarSesion(); pintarBoton();
+      aviso('META alcanzada · ' + NRC.msAHora(p.t, st.etapa.offsetMin)); setTimeout(abrirFin, 1500); return;
+    }
+    else if (w.tipo === 'CP') aviso(w.nombre + ' · ' + NRC.msAHora(p.t, st.etapa.offsetMin));
+    else aviso(w.nombre + ' · +' + NRC.puntosWP(c, w, cat()) + ' puntos');
+  }
+  // Se registra el paso por la salida al alejarse de ella
+  const s = wpsVisibles().find((w) => w.tipo === 'SALIDA');
+  if (s && !st.sesion.alcanzados.SALIDA_OK && NRC.dist(p, s) > NRC.radioWP(c, s, cat())) st.sesion.alcanzados.SALIDA_OK = p.t;
+}
+
+function puntosProvisionales() {
+  if (!st.sesion) return 0;
+  const c = cfg();
+  return wpsVisibles().filter((w) => st.sesion.alcanzados[w.id] && NRC.esPuntuable(c, w)).reduce((s, w) => s + NRC.puntosWP(c, w, cat()), 0);
+}
+
+let geoId = null;
+function arrancarGPS() {
+  if (!('geolocation' in navigator)) { $('sGps').textContent = 'No'; return; }
+  if (geoId != null) return;
+  geoId = navigator.geolocation.watchPosition(
+    (g) => posicion({ lat: g.coords.latitude, lon: g.coords.longitude, acc: g.coords.accuracy, heading: g.coords.heading, speed: g.coords.speed, t: g.timestamp || Date.now() }),
+    (e) => { $('sGps').textContent = 'Sin GPS'; $('sGps').className = 'bad'; if (e.code === 1) aviso('Activa el permiso de ubicación para esta app', true); },
+    { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 });
+}
+
+/* ---------- Cabecera ---------- */
+function pintarStats() {
+  $('sPts').textContent = puntosProvisionales();
+  const e = st.etapa;
+  const g = $('sGps');
+  if (st.pos) { g.textContent = '±' + Math.round(st.pos.acc || 0) + ' m'; g.className = (st.pos.acc || 0) <= cfg().precisionMax ? 'ok' : 'bad'; }
+  if (!e) return;
+  const lim = NRC.horaAMs(e.fecha, (e.horaLimiteCat && e.horaLimiteCat[cat()]) || e.horaLimite, e.offsetMin);
+  const tEl = $('sTime');
+  if (lim != null) {
+    const ref = st.sesion && st.sesion.fin ? st.sesion.fin : Date.now();
+    const r = Math.round((lim - ref) / 1000);
+    const a = Math.abs(r), h = Math.floor(a / 3600), m = Math.floor((a % 3600) / 60), s = a % 60;
+    if (r > 86400) tEl.innerHTML = Math.floor(r / 86400) + '<span>días</span>';
+    else tEl.textContent = (r < 0 ? '+' : '') + (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s).padStart(2, '0');
+    tEl.className = r < 0 ? 'bad' : r < 1800 ? 'warn' : '';
+  }
+  const meta = wpsVisibles().find((w) => w.tipo === 'META');
+  if (meta && st.pos) { const d = NRC.dist(st.pos, meta); $('sMeta').innerHTML = (d >= 10000 ? Math.round(d / 1000) : (d / 1000).toFixed(1).replace('.', ',')) + '<span>km</span>'; }
+}
+setInterval(pintarStats, 1000);
+
+/* ---------- Avisos ---------- */
+let ctxAudio = null;
+function pitido() {
+  try {
+    ctxAudio = ctxAudio || new (window.AudioContext || window.webkitAudioContext)();
+    [0, .18].forEach((d) => { const o = ctxAudio.createOscillator(), g = ctxAudio.createGain(); o.frequency.value = 1320; o.connect(g); g.connect(ctxAudio.destination); g.gain.value = .25; o.start(ctxAudio.currentTime + d); o.stop(ctxAudio.currentTime + d + .12); });
+  } catch (e) {}
+  if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+}
+let tToast = null;
+function aviso(txt, malo) {
+  const t = $('toast'); t.textContent = txt; t.className = malo ? 'bad' : ''; t.style.display = 'block';
+  if (!malo) pitido();
+  clearTimeout(tToast); tToast = setTimeout(() => { t.style.display = 'none'; }, 3500);
+}
+
+/* ---------- Pantalla encendida ---------- */
+async function mantenerPantalla() {
+  try { if ('wakeLock' in navigator && st.sesion && st.sesion.activa) st.wake = await navigator.wakeLock.request('screen'); } catch (e) {}
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') mantenerPantalla(); });
+
+/* ---------- Cortes de grabación ----------
+   Si la app pasa a segundo plano (pantalla bloqueada, otra app, una llamada) o pierde el GPS, deja de grabar.
+   Se anota cada corte, se avisa al participante al volver y se manda al panel en el resumen firmado. */
+const CORTE_MIN_MS = 5000, AVISO_MIN_MS = 20000, SIN_GPS_MS = 30000;
+function duracion(ms) { const s = Math.round(ms / 1000); return s < 60 ? s + ' s' : Math.floor(s / 60) + ' min' + (s % 60 ? ' ' + (s % 60) + ' s' : ''); }
+function anotarCorte(desde, hasta, tipo) {
+  if (!st.sesion || hasta - desde < CORTE_MIN_MS) return;
+  (st.sesion.interrupciones = st.sesion.interrupciones || []).push({ desde: Math.round(desde), hasta: Math.round(hasta), tipo });
+  guardarSesion();
+  if (hasta - desde >= AVISO_MIN_MS) {
+    aviso('La app ha estado ' + duracion(hasta - desde) + ' sin grabar' + (tipo === 'sin señal GPS' ? ' por falta de señal GPS' : '') + '. Mantén la pantalla encendida y la app abierta', true);
+    if (navigator.vibrate) navigator.vibrate([400, 150, 400]);
+  }
+}
+function marcarOculta() {
+  if (st.sesion && st.sesion.activa && !st.sesion.ocultaDesde) { st.sesion.ocultaDesde = Date.now(); guardarSesion(); }
+}
+function marcarVisible() {
+  if (!st.sesion || !st.sesion.ocultaDesde) return;
+  const desde = st.sesion.ocultaDesde; delete st.sesion.ocultaDesde;
+  if (st.sesion.activa) anotarCorte(desde, Date.now(), 'segundo plano'); else guardarSesion();
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') marcarOculta(); else marcarVisible(); });
+window.addEventListener('pagehide', marcarOculta);
+
+/* ---------- Botón principal ---------- */
+function pintarBoton() {
+  const b = $('bMain');
+  if (!st.etapa) { b.textContent = 'Cargar etapa'; return; }
+  if (st.sesion.activa) { b.textContent = 'Finalizar'; b.className = 'danger'; }
+  else if (st.sesion.fin) { b.textContent = 'Enviar track'; b.className = 'primary'; }
+  else { b.textContent = 'Iniciar etapa'; b.className = 'primary'; }
+}
+function finalizarEtapa() {
+  if (st.pos && st.sesion.activa) registrar(Object.assign({}, st.pos, { t: Math.max(st.pos.t, Date.now()) }), true); // la última posición siempre queda en el track
+  st.sesion.activa = false; st.sesion.fin = Date.now(); guardarSesion(); pintarBoton(); abrirFin();
+}
+function metros(m) { return m < 1000 ? Math.round(m) + ' m' : (m / 1000).toFixed(1).replace('.', ',') + ' km'; }
+// Ventana de confirmación reutilizable: devuelve true si se pulsa el botón de aceptar
+function preguntar({ titulo, html, si, no, siClase }) {
+  return new Promise((res) => {
+    $('cfTitulo').textContent = titulo; $('cfTexto').innerHTML = html;
+    $('cfFin').textContent = si; $('cfFin').className = siClase || 'primary';
+    $('cfSeguir').textContent = no; $('cfSeguir').className = siClase === 'danger' ? 'primary' : 'light';
+    // el botón seguro va primero cuando la acción es peligrosa
+    if (siClase === 'danger') $('cfFin').before($('cfSeguir')); else $('cfSeguir').before($('cfFin'));
+    $('cfFin').onclick = () => { $('shConfirm').classList.remove('open'); res(true); };
+    $('cfSeguir').onclick = () => { $('shConfirm').classList.remove('open'); res(false); };
+    abrir('shConfirm');
+  });
+}
+// Al pulsar Finalizar sin haber entrado en meta, se avisa de cuánto falta
+async function pedirConfirmacionFin() {
+  const meta = wpsVisibles().find((w) => w.tipo === 'META');
+  const enMeta = meta && st.sesion.alcanzados[meta.id];
+  let o;
+  if (!meta || enMeta) o = { titulo: '¿Finalizar la etapa?', html: 'La app dejará de grabar el recorrido.', si: 'Finalizar', no: 'Seguir en la etapa', siClase: 'danger' };
+  else {
+    const html = st.pos
+      ? 'Te faltan <b>' + metros(Math.max(0, NRC.dist(st.pos, meta) - NRC.radioWP(cfg(), meta, cat()))) + '</b> para entrar en la zona de meta.<br><br>Si finalizas ahora, la etapa no puntuará.'
+      : 'No hay posición GPS para saber a qué distancia estás de la meta.<br><br>Si finalizas sin entrar en meta, la etapa no puntuará.';
+    o = { titulo: 'Aún no has entrado en meta', html, si: 'Finalizar igualmente', no: 'Seguir en la etapa', siClase: 'danger' };
+  }
+  if (await preguntar(o)) finalizarEtapa();
+}
+$('bMain').onclick = () => {
+  if (!st.etapa) return abrir('shMenu');
+  if (!st.perfil.dorsal || !st.perfil.categoria) { aviso('Indica dorsal y categoría en Ajustes', true); return abrir('shMenu'); }
+  if (st.sesion.activa) {
+    return pedirConfirmacionFin();
+  }
+  if (st.sesion.fin) return abrirFin();
+  st.sesion.activa = true; st.sesion.inicio = Date.now(); st.ultimoFix = null; guardarSesion();
+  seguir(true); if (st.pos) centrarEn(st.pos, Math.max(map.getZoom(), 14));
+  pitido(); arrancarGPS(); mantenerPantalla(); pintarBoton();
+  aviso('Etapa iniciada · la app está grabando');
+  if (st.pos) posicion(st.pos);
+};
+$('bCenter').onclick = () => { seguir(true); if (st.pos) centrarEn(st.pos, Math.max(map.getZoom(), 14)); else arrancarGPS(); };
+
+/* ---------- Hojas ---------- */
+function abrir(id) { document.querySelectorAll('.sheet').forEach((s) => s.classList.remove('open')); $(id).classList.add('open'); }
+document.querySelectorAll('[data-close]').forEach((b) => b.onclick = () => b.closest('.sheet').classList.remove('open'));
+document.querySelectorAll('.sheet').forEach((s) => s.addEventListener('click', (e) => { if (e.target === s) s.classList.remove('open'); }));
+$('bMenu').onclick = () => { pintarMenu(); abrir('shMenu'); };
+$('bCarne').onclick = () => { pintarCarne(); abrir('shCarne'); };
+
+function pintarMenu() {
+  $('iDorsal').value = st.perfil.dorsal; $('iEquipo').value = st.perfil.equipo;
+  const s = $('iCat'); s.innerHTML = '<option value="">Elige categoría</option>' + cfg().categorias.map((c) => '<option>' + c + '</option>').join('');
+  s.value = st.perfil.categoria || '';
+  const e = st.etapa;
+  $('etapaInfo').textContent = e ? e.nombre + ' · ' + e.fecha + ' · hora límite ' + e.horaLimite + ' · ' + e.puntos.length + ' puntos' : 'Ninguna etapa cargada.';
+  $('iSim').checked = st.sim;
+  pintarEstadoMapa();
+}
+['iDorsal', 'iEquipo', 'iCat'].forEach((id) => $(id).addEventListener('change', () => {
+  const bloqueado = st.sesion && (st.sesion.activa || st.sesion.fin);
+  if (bloqueado) { aviso('No se puede cambiar el equipo con la etapa empezada', true); return pintarMenu(); }
+  st.perfil = { dorsal: $('iDorsal').value.trim(), equipo: $('iEquipo').value.trim(), categoria: $('iCat').value };
+  store.set('perfil', st.perfil); pintarWP(); pintarStats();
+}));
+$('iSim').onchange = () => { st.sim = $('iSim').checked; store.set('sim', st.sim); $('banner').style.display = st.sim ? 'block' : 'none'; };
+
+function ponerEtapa(e) {
+  if (!e || !Array.isArray(e.puntos)) { aviso('Archivo de etapa no válido', true); return; }
+  st.etapa = e; store.set('etapa', e); cargarSesion(); st.ultimo = null;
+  ponerTrack([]);
+  db.all(e.id).then((pts) => { st.nPuntos = pts.length; ponerTrack(pts); if (pts.length) st.ultimo = pts[pts.length - 1]; });
+  pintarWP(); pintarMenu(); pintarBoton(); pintarStats();
+  encuadrarEtapa(e); cargarMapaBase();
+  aviso('Etapa cargada: ' + e.nombre);
+}
+$('bLoadFile').onclick = () => $('fEtapa').click();
+$('fEtapa').onchange = async () => { const f = $('fEtapa').files[0]; if (!f) return;
+  if (/\.gpx$/i.test(f.name)) { aviso('Ese es el GPX de puntos. Carga el archivo etapa-….json que envía la organización', true); $('fEtapa').value = ''; return; }
+  try { ponerEtapa(JSON.parse(await f.text())); } catch (e) { aviso('Archivo de etapa no válido', true); } $('fEtapa').value = ''; };
+$('bLoadDemo').onclick = async () => { try { ponerEtapa(await (await fetch('demo-etapa-demo.json')).json()); } catch (e) { aviso('No se pudo cargar la etapa de prueba', true); } };
+
+let confirmarBorrar = 0;
+$('bReset').onclick = async () => {
+  if (!st.etapa) return;
+  if (Date.now() - confirmarBorrar > 4000) { confirmarBorrar = Date.now(); $('bReset').textContent = 'Pulsa otra vez para confirmar'; return; }
+  await db.clear(st.etapa.id); localStorage.removeItem('nrc_sesion_' + st.etapa.id);
+  cargarSesion(); st.ultimo = null; st.nPuntos = 0; ponerTrack([]);
+  $('bReset').textContent = 'Borrar el recorrido de esta etapa';
+  pintarWP(); pintarBoton(); pintarStats(); aviso('Recorrido borrado');
+};
+
+/* ---------- Carné de ruta digital ---------- */
+const FLECHAS = ['↑', '↗', '→', '↘', '↓', '↙', '←', '↖'];
+function pintarCarne() {
+  const e = st.etapa; const c = cfg();
+  if (!e) { $('carneInfo').textContent = 'Carga una etapa en Ajustes.'; $('wlist').innerHTML = ''; return; }
+  const v = e.ventanas && e.ventanas[cat()];
+  const n = wpsVisibles().filter((w) => NRC.esPuntuable(c, w));
+  const hechos = n.filter((w) => st.sesion.alcanzados[w.id]).length;
+  $('carneInfo').innerHTML = '<b>' + e.nombre + '</b><br>Dorsal ' + (st.perfil.dorsal || '—') + ' · ' + (cat() || 'sin categoría') +
+    (v ? ' · salida ' + v.desde + '–' + v.hasta : '') + ' · límite ' + e.horaLimite + '<br>' + hechos + ' de ' + n.length + ' WP · ' + puntosProvisionales() + ' puntos provisionales';
+  const filas = wpsVisibles().map((w) => {
+    const t = st.sesion.alcanzados[w.id];
+    const d = st.pos ? NRC.dist(st.pos, w) : null;
+    return { w, t, d };
+  }).sort((a, b) => (!!a.t - !!b.t) || ((a.d ?? 0) - (b.d ?? 0)));
+  $('wlist').innerHTML = filas.map(({ w, t, d }) => {
+    const color = NRC.colorWP(c, w);
+    const val = NRC.esPuntuable(c, w) ? NRC.puntosWP(c, w, cat()) : '';
+    const dir = st.pos && !t ? FLECHAS[Math.round(NRC.bearing(st.pos, w) / 45) % 8] : '';
+    const estado = t ? '✓ ' + NRC.msAHora(t, e.offsetMin) : d != null ? '<span class="arrow">' + dir + '</span> ' + (d / 1000).toFixed(1) + ' km' : '';
+    const extra = w.tipo === 'CP' && w.hasta ? ' · hasta ' + w.hasta : '';
+    return '<li class="' + (t ? 'done' : '') + '"><span class="pill" style="background:' + color + '">' + w.tipo + '</span><div><div class="n">' + w.nombre +
+      '</div><div class="s">' + estado + extra + '</div></div><div class="pts">' + val + '</div></li>';
+  }).join('');
+}
+
+/* ---------- Fin y envío ---------- */
+async function abrirFin() {
+  await st.cola;
+  const e = st.etapa; const c = cfg();
+  const n = wpsVisibles().filter((w) => NRC.esPuntuable(c, w));
+  const meta = wpsVisibles().find((w) => w.tipo === 'META');
+  const llegada = meta && st.sesion.alcanzados[meta.id];
+  $('finResumen').innerHTML =
+    '<div><small>Puntos provisionales</small><span class="big">' + puntosProvisionales() + '</span></div>' +
+    '<div><small>WP alcanzados</small><span class="big">' + n.filter((w) => st.sesion.alcanzados[w.id]).length + '/' + n.length + '</span></div>' +
+    '<div><small>Llegada a meta</small><b>' + (llegada ? NRC.msAHora(llegada, e.offsetMin, true) : 'No registrada') + '</b></div>' +
+    '<div><small>Puntos del track</small><b>' + st.nPuntos + '</b></div>';
+  $('bResume').disabled = !st.sesion.fin;
+  abrir('shFin');
+}
+async function archivoGPX() {
+  await st.cola;
+  const pts = await db.all(st.etapa.id);
+  const meta = { etapaId: st.etapa.id, etapaNombre: st.etapa.nombre, dorsal: st.perfil.dorsal, equipo: st.perfil.equipo, categoria: cat(), simulado: st.sesion.simulado };
+  // Resumen de lo que la app dio por alcanzado durante la etapa, firmado junto con el track.
+  // El panel lo usa solo para comparar con su propio cálculo.
+  const c = cfg(); const wps = {}; let metaT = null;
+  for (const w of wpsVisibles()) {
+    const t = st.sesion.alcanzados[w.id];
+    if (!t) continue;
+    if (w.tipo === 'META') metaT = t; else if (NRC.esPuntuable(c, w) || w.tipo === 'CP') wps[w.id] = t;
+  }
+  const cortes = (st.sesion.interrupciones || []).slice();
+  if (st.sesion.ocultaDesde) cortes.push({ desde: st.sesion.ocultaDesde, hasta: Date.now(), tipo: 'segundo plano' });
+  meta.resumen = JSON.stringify(Object.assign({ wps, meta: metaT, puntos: puntosProvisionales() }, cortes.length ? { interrupciones: cortes } : {}));
+  meta.firma = (await NRC.firmaResumen(st.sesion.huella, meta.resumen)) || '';
+  const xml = NRC.crearGPX(meta, pts, st.sesion.huella);
+  const nombre = 'NRC_' + st.etapa.id + '_' + (st.perfil.dorsal || 'sin-dorsal') + '.gpx';
+  return new File([xml], nombre, { type: 'application/gpx+xml' });
+}
+function descargar(f) { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); }
+$('bShare').onclick = async () => {
+  const f = await archivoGPX();
+  if (navigator.canShare && navigator.canShare({ files: [f] })) {
+    try { await navigator.share({ files: [f], title: 'Track dorsal ' + st.perfil.dorsal, text: st.etapa.nombre + ' · dorsal ' + st.perfil.dorsal }); return; } catch (e) { if (e.name === 'AbortError') return; }
+  }
+  descargar(f);
+};
+$('bDownload').onclick = async () => descargar(await archivoGPX());
+$('bResume').onclick = () => { st.sesion.activa = true; st.sesion.fin = null; guardarSesion(); pintarBoton(); mantenerPantalla(); $('shFin').classList.remove('open'); aviso('Etapa reanudada'); };
+
+/* ---------- Mapa de la etapa sin cobertura ----------
+   Del mapa base del servidor se descarga solo la zona de la etapa (todos sus puntos + 3 km de margen),
+   con todos sus niveles de detalle, y se guarda en el móvil como un único archivo por capa (mapa y relieve). */
+const MARGEN_KM = 3;
+const CACHE_MAPAS = 'nrc-mapas';
+const claveMapa = (id, tipo) => urlAbs('__mapa-etapa__/' + encodeURIComponent(id) + '-' + tipo + '.pmtiles');
+function zonaEtapa(e) {
+  const lons = e.puntos.map((p) => p.lon), lats = e.puntos.map((p) => p.lat);
+  const s = Math.min(...lats), n = Math.max(...lats), w = Math.min(...lons), ee = Math.max(...lons);
+  const dLat = MARGEN_KM / 111.32, dLon = MARGEN_KM / (111.32 * Math.cos((((s + n) / 2) * Math.PI) / 180));
+  return [w - dLon, s - dLat, ee + dLon, n + dLat];
+}
+async function mapaLocal(id) {
+  if (!('caches' in window)) return null;
+  try {
+    const c = await caches.open(CACHE_MAPAS);
+    const v = await c.match(claveMapa(id, 'vector'));
+    if (!v) return null;
+    const out = { vector: await v.blob() };
+    const r = await c.match(claveMapa(id, 'relieve'));
+    if (r) out.relieve = await r.blob();
+    return out;
+  } catch (e) { return null; }
+}
+const mbTxt = (b) => { const v = b / 1048576; return v < 1 ? 'menos de 1 MB' : v < 10 ? v.toFixed(1).replace('.', ',') + ' MB' : Math.round(v) + ' MB'; };
+async function pintarEstadoMapa() {
+  const el = $('mapaEstado'); if (!el) return;
+  if (!st.etapa) { el.textContent = ''; return; }
+  const m = store.get('mapa_' + st.etapa.id, null);
+  const hay = m && (await mapaLocal(st.etapa.id));
+  el.innerHTML = hay ? '✓ Mapa de esta etapa guardado en el móvil (' + mbTxt(m.bytes) + '): funciona sin cobertura.' : 'Mapa de esta etapa sin descargar.';
+}
+let descargando = false;
+$('bTiles').onclick = async () => {
+  if (descargando) return;
+  if (!st.etapa || !st.etapa.puntos.length) return aviso('Carga antes una etapa', true);
+  if (!('caches' in window)) return aviso('Este navegador no permite guardar mapas', true);
+  if (!navigator.onLine) return aviso('Sin conexión: conéctate a una wifi para descargar el mapa', true);
+  const bbox = zonaEtapa(st.etapa); const mc = mapaCfg();
+  const ancho = Math.round(NRC.dist({ lat: (bbox[1] + bbox[3]) / 2, lon: bbox[0] }, { lat: (bbox[1] + bbox[3]) / 2, lon: bbox[2] }) / 1000);
+  const alto = Math.round(NRC.dist({ lat: bbox[1], lon: bbox[0] }, { lat: bbox[3], lon: bbox[0] }) / 1000);
+  $('tilesInfo').textContent = 'Calculando el tamaño del mapa…'; $('bTiles').disabled = true;
+  let planes;
+  try {
+    const pv = await MapaEtapa.planificar(urlAbs(mc.vector), bbox);
+    let pr = null; try { if (mc.relieve) pr = await MapaEtapa.planificar(urlAbs(mc.relieve), bbox); } catch (e) { pr = null; }
+    planes = { vector: pv, relieve: pr };
+  } catch (e) {
+    $('bTiles').disabled = false; $('tilesInfo').textContent = '';
+    return aviso('No se pudo leer el mapa base: ' + e.message, true);
+  }
+  $('bTiles').disabled = false; $('tilesInfo').textContent = '';
+  if (!planes.vector.teselas) return aviso('El mapa base no cubre la zona de esta etapa', true);
+  const total = planes.vector.bytes + (planes.relieve ? planes.relieve.bytes : 0);
+  const ok = await preguntar({
+    titulo: 'Descargar mapa de la etapa',
+    html: 'Zona de unos <b>' + ancho + ' × ' + alto + ' km</b> con pistas, curvas de nivel' + (planes.relieve ? ' y relieve' : '') + ', con todo el detalle.<br><br>Se descargarán <b>' + mbTxt(total) + '</b>.<br><br>Usa wifi y deja la app abierta hasta que termine.',
+    si: 'Descargar', no: 'Cancelar',
+  });
+  abrir('shMenu');
+  if (!ok) return;
+  try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch (e) {}
+  descargando = true; $('bTiles').disabled = true;
+  $('tilesBar').style.width = '0%'; $('tilesInfo').textContent = 'Descargando mapa: 0 %';
+  let hechoV = 0, hechoR = 0;
+  const progreso = () => { const pct = Math.floor(((hechoV + hechoR) / Math.max(total, 1)) * 100); $('tilesBar').style.width = pct + '%'; $('tilesInfo').textContent = 'Descargando mapa: ' + pct + ' %'; };
+  try {
+    const id = st.etapa.id;
+    const bv = await MapaEtapa.ejecutar(planes.vector, (h) => { hechoV = h; progreso(); });
+    const br = planes.relieve ? await MapaEtapa.ejecutar(planes.relieve, (h) => { hechoR = h; progreso(); }) : null;
+    const c = await caches.open(CACHE_MAPAS);
+    await c.put(claveMapa(id, 'vector'), new Response(bv));
+    if (br) await c.put(claveMapa(id, 'relieve'), new Response(br)); else await c.delete(claveMapa(id, 'relieve'));
+    store.set('mapa_' + id, { bytes: bv.size + (br ? br.size : 0), fecha: Date.now(), bbox });
+    $('tilesBar').style.width = '100%'; $('tilesInfo').textContent = 'Mapa guardado: ya puedes usarlo sin cobertura.';
+    origenMapa = ''; await cargarMapaBase();
+    aviso('Mapa de la etapa guardado');
+  } catch (e) {
+    $('tilesInfo').textContent = 'La descarga no se completó (' + e.message + '). Vuelve a pulsar Descargar con buena conexión.';
+    aviso('Mapa no descargado: inténtalo de nuevo con buena conexión', true);
+  }
+  descargando = false; $('bTiles').disabled = false;
+  pintarEstadoMapa();
+};
+$('bBorrarMapas').onclick = async () => {
+  if (!('caches' in window)) return;
+  const c = await caches.open(CACHE_MAPAS);
+  const claves = (await c.keys()).map((r) => r.url).filter((u) => !(st.etapa && (u === claveMapa(st.etapa.id, 'vector') || u === claveMapa(st.etapa.id, 'relieve'))));
+  const viejas = (await caches.keys()).filter((k) => k.startsWith('nrc-tiles'));
+  if (!claves.length && !viejas.length) return aviso('No hay mapas de otras etapas');
+  const si = await preguntar({ titulo: 'Borrar mapas', html: 'Se borrarán los mapas guardados de otras etapas. El de la etapa cargada se conserva.', si: 'Borrar', no: 'Cancelar', siClase: 'danger' });
+  abrir('shMenu');
+  if (!si) return;
+  for (const u of claves) await c.delete(u);
+  for (const k of viejas) await caches.delete(k);
+  aviso('Mapas de otras etapas borrados');
+};
+
+
+/* ---------- Arranque ---------- */
+(async function inicio() {
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  $('banner').style.display = st.sim ? 'block' : 'none';
+  const q = new URLSearchParams(location.search).get('etapa');
+  if (q) { try { ponerEtapa(await (await fetch(q)).json()); } catch (e) { aviso('No se pudo cargar la etapa del enlace', true); } }
+  else if (st.etapa) ponerEtapa(st.etapa);
+  else { cargarSesion(); cargarMapaBase(); }
+  ponerOrientacion(ori.modo);
+  pintarBoton(); pintarMenu();
+  arrancarGPS();
+  if (st.sesion && st.sesion.activa) { marcarVisible(); mantenerPantalla(); }
+  if (!st.etapa || !st.perfil.dorsal) abrir('shMenu');
+})();
+</script>
+</body>
+</html>
