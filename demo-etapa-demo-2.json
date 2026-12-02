@@ -1,0 +1,286 @@
+{
+  "formato": "nrc-etapa",
+  "version": 1,
+  "id": "demo-gc-2",
+  "nombre": "Etapa 2 de prueba · Fataga",
+  "fecha": "2027-01-17",
+  "offsetMin": 0,
+  "horaLimite": "14:00",
+  "ventanas": {
+    "4x2": {
+      "desde": "09:00",
+      "hasta": "09:30"
+    },
+    "4x4": {
+      "desde": "09:00",
+      "hasta": "09:30"
+    },
+    "TT": {
+      "desde": "09:00",
+      "hasta": "09:30"
+    },
+    "SA": {
+      "desde": "09:00",
+      "hasta": "09:30"
+    }
+  },
+  "puntos": [
+    {
+      "id": "SALIDA",
+      "nombre": "SALIDA Maspalomas",
+      "tipo": "SALIDA",
+      "lat": 27.802,
+      "lon": -15.561
+    },
+    {
+      "id": "WP01",
+      "nombre": "WP01",
+      "tipo": "WP",
+      "lat": 27.825,
+      "lon": -15.568
+    },
+    {
+      "id": "WP02",
+      "nombre": "WP02",
+      "tipo": "WP",
+      "lat": 27.842,
+      "lon": -15.55
+    },
+    {
+      "id": "WP03",
+      "nombre": "WP03",
+      "tipo": "WP",
+      "lat": 27.833,
+      "lon": -15.59
+    },
+    {
+      "id": "CP1",
+      "nombre": "CP1 Control",
+      "tipo": "CP",
+      "lat": 27.85,
+      "lon": -15.568,
+      "hasta": "12:00"
+    },
+    {
+      "id": "WPR01",
+      "nombre": "WPR01",
+      "tipo": "WPR",
+      "lat": 27.86,
+      "lon": -15.58
+    },
+    {
+      "id": "WPR02",
+      "nombre": "WPR02",
+      "tipo": "WPR",
+      "lat": 27.872,
+      "lon": -15.555
+    },
+    {
+      "id": "WPRR01",
+      "nombre": "WPRR01",
+      "tipo": "WPRR",
+      "lat": 27.895,
+      "lon": -15.588
+    },
+    {
+      "id": "META",
+      "nombre": "META San Fernando",
+      "tipo": "META",
+      "lat": 27.794,
+      "lon": -15.55
+    }
+  ],
+  "config": {
+    "formato": "nrc-config",
+    "version": 1,
+    "edicion": "Prueba de campo",
+    "categorias": [
+      "4x2",
+      "4x4",
+      "TT",
+      "SA"
+    ],
+    "dorsales": {
+      "4x2": 100,
+      "4x4": 200,
+      "TT": 300,
+      "SA": 400
+    },
+    "precisionMax": 50,
+    "radios": {
+      "SALIDA": 200,
+      "META": 200,
+      "CP": 150
+    },
+    "tiposWP": [
+      {
+        "id": "WP",
+        "nombre": "WP normal",
+        "color": "#1f6feb",
+        "puntos": {
+          "4x2": 10,
+          "4x4": 10,
+          "TT": 10,
+          "SA": 10
+        },
+        "radio": {
+          "4x2": 100,
+          "4x4": 100,
+          "TT": 100,
+          "SA": 100
+        }
+      },
+      {
+        "id": "WPR",
+        "nombre": "WP exigente",
+        "color": "#d97706",
+        "puntos": {
+          "4x2": 25,
+          "4x4": 20,
+          "TT": 20,
+          "SA": 20
+        },
+        "radio": {
+          "4x2": 75,
+          "4x4": 75,
+          "TT": 75,
+          "SA": 75
+        }
+      },
+      {
+        "id": "WPRR",
+        "nombre": "WP máxima dificultad",
+        "color": "#c81e1e",
+        "puntos": {
+          "4x2": 50,
+          "4x4": 40,
+          "TT": 40,
+          "SA": 40
+        },
+        "radio": {
+          "4x2": 50,
+          "4x4": 50,
+          "TT": 50,
+          "SA": 50
+        }
+      }
+    ],
+    "penalizaciones": [
+      {
+        "id": "salida_adelanto",
+        "nombre": "Salir antes de la ventana de salida",
+        "tipo": "por_minuto",
+        "valor": 10,
+        "max": null,
+        "auto": true
+      },
+      {
+        "id": "salida_retraso",
+        "nombre": "Salir después de la ventana de salida",
+        "tipo": "por_minuto",
+        "valor": 5,
+        "max": 150,
+        "auto": true
+      },
+      {
+        "id": "cp_retraso",
+        "nombre": "Llegar tarde a un CP con horario",
+        "tipo": "por_minuto",
+        "valor": 5,
+        "max": null,
+        "auto": true
+      },
+      {
+        "id": "cp_no_pasar",
+        "nombre": "No pasar un CP o pasarlo fuera de horario",
+        "tipo": "porcentaje",
+        "valor": 25,
+        "max": null,
+        "auto": true
+      },
+      {
+        "id": "meta_retraso",
+        "nombre": "Llegar tarde a meta",
+        "tipo": "por_minuto",
+        "valor": 10,
+        "max": 300,
+        "limiteMin": 30,
+        "auto": true
+      },
+      {
+        "id": "meta_fuera",
+        "nombre": "Meta con más de 30 min de retraso o no llegar",
+        "tipo": "nula",
+        "auto": true
+      },
+      {
+        "id": "no_salida",
+        "nombre": "No tomar la salida",
+        "tipo": "nula",
+        "auto": true
+      },
+      {
+        "id": "track_fuera_plazo",
+        "nombre": "No enviar el track en plazo",
+        "tipo": "nula",
+        "auto": false
+      },
+      {
+        "id": "briefing_retraso",
+        "nombre": "Llegar tarde al briefing (minutos)",
+        "tipo": "por_minuto",
+        "valor": 10,
+        "max": null,
+        "auto": false
+      },
+      {
+        "id": "briefing_ausencia",
+        "nombre": "No asistir al briefing",
+        "tipo": "fijo",
+        "valor": 100,
+        "auto": false
+      },
+      {
+        "id": "material",
+        "nombre": "Falta de material obligatorio (por elemento)",
+        "tipo": "fijo",
+        "valor": 100,
+        "auto": false
+      },
+      {
+        "id": "zona_sucia",
+        "nombre": "Dejar sucia la zona de trabajo",
+        "tipo": "fijo",
+        "valor": 500,
+        "auto": false
+      },
+      {
+        "id": "alcohol",
+        "nombre": "Consumir alcohol durante la etapa",
+        "tipo": "fijo",
+        "valor": 500,
+        "auto": false
+      },
+      {
+        "id": "antideportiva",
+        "nombre": "Conducta antideportiva (1.ª vez)",
+        "tipo": "descalificacion",
+        "valor": 100,
+        "auto": false
+      },
+      {
+        "id": "exclusion",
+        "nombre": "Conducta antideportiva (2.ª vez)",
+        "tipo": "exclusion",
+        "auto": false
+      }
+    ],
+    "anomalias": {
+      "velocidadMaxKmh": 180,
+      "huecoMin": 5,
+      "huecoKm": 1,
+      "precisionMalaPct": 30,
+      "minPuntos": 30
+    }
+  }
+}
